@@ -18,7 +18,16 @@ const CLAVE_API = 'lego_desafios_clave_api';
 const CLAVE_MODELO = 'lego_desafios_modelo_ia';
 const CLAVE_TABLA = 'lego_desafios_resultados';
 const MAX_PASOS_HOJA = 9;
-const ACENTOS = { puente: '#d62828', grua: '#e09f00', avion: '#1d64c8', editor: '#2a7f62' };
+const ACENTOS = {
+  puente: '#d62828', grua: '#e09f00', pinza: '#7a3fb5', limpia: '#1d64c8',
+  'puente-ladrillos': '#d62828', 'grua-ladrillos': '#e09f00', 'avion-ladrillos': '#1d64c8',
+  editor: '#2a7f62',
+};
+const GRUPOS = [
+  { kit: 'nxt', titulo: 'Mecanismos con vigas y pines (kit NXT)' },
+  { kit: 'clasico', titulo: 'Con ladrillos clásicos' },
+  { kit: 'editor', titulo: 'Tu guía' },
+];
 
 const $ = (id) => document.getElementById(id);
 
@@ -106,7 +115,7 @@ function cargarGuias() {
   guias = DESAFIOS_LEGO.map((d) => {
     const { doc } = parsearTexto(d.texto);
     return {
-      id: d.id, emoji: d.emoji, nombre: d.nombre, minutos: d.minutos,
+      id: d.id, kit: d.kit, vista: d.vista, maquina: d.maquina, emoji: d.emoji, nombre: d.nombre, minutos: d.minutos,
       objetivo: d.objetivo, prueba: d.prueba, criterios: d.criterios,
       titulo: doc.titulo, descripcion: doc.descripcion, pasos: doc.pasos,
     };
@@ -126,7 +135,7 @@ function guiaDelEditor() {
       .map(p => ({ titulo: p.titulo || '', consigna: p.consigna || '', notas: p.notas || '', piezas: p.piezas }));
     if (!pasos.length) return null;
     return {
-      id: 'editor', emoji: '📝', nombre: 'Mi guía del editor', minutos: null,
+      id: 'editor', kit: 'editor', emoji: '📝', nombre: 'Mi guía del editor', minutos: null,
       objetivo: s.descripcion || '', prueba: '', criterios: [],
       titulo: s.titulo || 'Mi guía', descripcion: s.descripcion || '', pasos,
     };
@@ -136,7 +145,13 @@ function guiaDelEditor() {
 function pintarTarjetas() {
   const cont = $('dzTarjetas');
   cont.innerHTML = '';
+  let kit = null;
   for (const g of guias) {
+    if (g.kit !== kit) {
+      kit = g.kit;
+      const grupo = GRUPOS.find(x => x.kit === kit);
+      if (grupo) cont.appendChild(el('h3', 'dz-tarjetas__grupo', grupo.titulo));
+    }
     const b = el('button', 'dz-tarjeta');
     b.type = 'button';
     b.dataset.id = g.id;
@@ -148,12 +163,12 @@ function pintarTarjetas() {
     b.append(
       marco,
       el('span', 'dz-tarjeta__nombre', `${g.emoji} ${g.nombre}`),
-      el('span', 'dz-tarjeta__dato', `${g.minutos ? g.minutos + ' min · ' : ''}${g.pasos.length} pasos · ${n} piezas`),
+      el('span', 'dz-tarjeta__dato', `${g.maquina ? g.maquina + ' · ' : ''}${g.minutos ? g.minutos + ' min · ' : ''}${g.pasos.length} pasos · ${n} piezas`),
       el('span', 'dz-tarjeta__desc', g.id === 'editor' ? (g.titulo || '') : g.objetivo),
     );
     b.addEventListener('click', () => elegir(g.id));
     cont.appendChild(b);
-    motor().then(m => m.fotoModelo(todasLasPiezas(g), { ancho: 520, alto: 400 }))
+    motor().then(m => m.fotoModelo(todasLasPiezas(g), { ancho: 520, alto: 400, dir: g.vista }))
       .then((url) => { if (url) img.src = url; })
       .catch(() => { /* sin motor: la tarjeta queda sin imagen */ });
   }
@@ -185,7 +200,7 @@ async function elegir(id) {
   $('dzEstadoRef').textContent = 'Dibujando el modelo…';
   try {
     const m = await motor();
-    const url = await m.fotoModelo(todasLasPiezas(g), { ancho: 1000, alto: 800 });
+    const url = await m.fotoModelo(todasLasPiezas(g), { ancho: 1000, alto: 800, dir: g.vista });
     if (miTurno !== turno) return;
     const img = el('img');
     img.alt = 'Modelo terminado: ' + g.nombre;
@@ -229,7 +244,7 @@ async function construirHoja(g, resaltar) {
   const cab = el('div', 'dz-hoja__cab');
   const izq = el('div');
   izq.append(el('h1', 'dz-hoja__titulo', `${g.emoji} ${g.titulo || g.nombre}`));
-  izq.append(el('div', 'dz-hoja__sub', 'Guía de armado · construí, hacé la prueba y sacale la foto'));
+  izq.append(el('div', 'dz-hoja__sub', g.maquina ? `Mecanismo: ${g.maquina.toLowerCase()} · armalo, probalo y sacale la foto` : 'Guía de armado · construí, hacé la prueba y sacale la foto'));
   cab.append(izq);
   if (g.minutos) cab.append(el('div', 'dz-hoja__tiempo', `⏱ ${g.minutos} minutos`));
   hoja.append(cab);
@@ -246,7 +261,7 @@ async function construirHoja(g, resaltar) {
   const finalImg = el('div', 'dz-hoja__final-img');
   const imgFinal = el('img');
   imgFinal.alt = 'Modelo terminado';
-  imgFinal.src = await m.fotoModelo(todasLasPiezas(g), { ancho: 1100, alto: 800, margen: 1.05 });
+  imgFinal.src = await m.fotoModelo(todasLasPiezas(g), { ancho: 1100, alto: 800, margen: 1.05, dir: g.vista });
   finalImg.append(imgFinal);
   final.append(finalImg);
   arriba.append(final);
@@ -289,7 +304,7 @@ async function construirHoja(g, resaltar) {
     const pi = el('div', 'dz-paso__img');
     const im = el('img');
     im.alt = 'Paso ' + (i + 1);
-    im.src = await m.fotoModelo(hasta, { ancho: 900, alto: 640, margen: 1.05, atenuarHasta: resaltar ? previas : 0 });
+    im.src = await m.fotoModelo(hasta, { ancho: 900, alto: 640, margen: 1.05, dir: g.vista, atenuarHasta: resaltar ? previas : 0 });
     pi.append(im);
     caja.append(pc, pi);
     if (p.consigna) caja.append(el('p', 'dz-paso__texto', p.consigna));
@@ -447,7 +462,7 @@ async function evaluarFoto() {
     return;
   }
   const miTurno = turno;
-  const r = await evaluarLocal(referencias, describirFoto(fotoActual.lienzo));
+  const r = await evaluarLocal(referencias, describirFoto(fotoActual.lienzo, { grises: referencias.grises }));
   if (miTurno !== turno) return;
   ultimoLocal = r;
   pintarResultado(r);
@@ -577,8 +592,9 @@ async function imagenReferenciaIA() {
   const m = await motor();
   const piezas = todasLasPiezas(actual);
   const urls = [
-    await m.fotoModelo(piezas, { ancho: 900, alto: 700 }),
-    await m.fotoModelo(piezas, { ancho: 900, alto: 700, dir: [-0.72, 0.62, -0.9] }),
+    // los mecanismos planos: desde arriba y en perspectiva; el resto, de adelante y de atrás
+    await m.fotoModelo(piezas, { ancho: 900, alto: 700, dir: actual.vista ? [0.02, 1, 0.08] : undefined }),
+    await m.fotoModelo(piezas, { ancho: 900, alto: 700, dir: actual.vista ? [0.72, 0.62, 0.9] : [-0.72, 0.62, -0.9] }),
   ];
   const imgs = await Promise.all(urls.map(cargarImagen));
   const alto = 560, sep = 30;

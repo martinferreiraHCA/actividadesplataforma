@@ -291,11 +291,12 @@ notas: Pista para el alumno.</pre>
         </ul>
 
         <h4 class="guia-h">Desafíos de 10 minutos y evaluación con la cámara</h4>
-        <p class="guia-p">En <strong>«Desafíos con cámara e IA»</strong> (menú Ensamble con LEGO) hay tres desafíos
-        cortos ya armados — <strong>puente, grúa y avión</strong> — con la guía resumida en <strong>una sola hoja
+        <p class="guia-p">En <strong>«Desafíos con cámara e IA»</strong> (menú Ensamble con LEGO) hay cuatro
+        <strong>mecanismos con vigas y pines del kit NXT</strong> — <strong>puente levadizo, grúa, pinza extensible y
+        limpiaparabrisas</strong> — y tres desafíos con ladrillos clásicos, cada uno con la guía resumida en <strong>una sola hoja
         A4</strong>. También funciona con la guía que tengas cargada en el editor.</p>
         <ul class="guia-lista">
-          <li><strong>La cámara</strong> — el equipo apoya la construcción sobre una hoja blanca y saca la foto. La
+          <li><strong>La cámara</strong> — el equipo apoya la construcción sobre una hoja lisa (de color para las vigas grises, blanca para los ladrillos de colores) y saca la foto; los mecanismos, en escuadra y desde arriba. La
           página la compara con el modelo 3D de la guía visto desde muchos ángulos y da un <strong>puntaje de
           parecido</strong> (silueta, colores y lugar de cada color), con avisos del tipo «casi no veo verde: revisá el
           paso 4». Todo se calcula en el dispositivo; es una estimación que depende de la luz y del fondo.</li>

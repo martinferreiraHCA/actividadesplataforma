@@ -6,8 +6,8 @@
 //     contra el mismo modelo 3D de la guía, dibujado desde muchos ángulos:
 //     se recorta la construcción del fondo, se la reduce a una cuadrícula y se
 //     mide cuánto coinciden la silueta, la mezcla de colores y el lugar donde
-//     está cada color. Es una ESTIMACIÓN: depende de la luz, del fondo y del
-//     ángulo de la foto.
+//     está cada color. Con vigas grises (kit NXT) manda la silueta. Es una
+//     ESTIMACIÓN: depende de la luz, del fondo y del ángulo de la foto.
 //
 //  2. Evaluación con IA (Claude, con visión). Mira la foto junto a la imagen
 //     del modelo terminado y los pasos de la guía, y devuelve puntajes y una
@@ -76,7 +76,7 @@ function claseDeHex(hex) {
 // ============================================================
 
 const LADO_ANALISIS = 220;   // la imagen se achica a este lado mayor
-const G = 24;                // cuadrícula de comparación G×G
+const G = 32;                // cuadrícula de comparación G×G
 
 // fuente: HTMLImageElement, HTMLCanvasElement, HTMLVideoElement o ImageBitmap
 function leerPixeles(fuente) {
@@ -106,30 +106,54 @@ function mascaraPorAlfa({ w, h, datos }) {
 }
 
 // Máscara de una foto: el fondo se estima con el borde de la imagen (se pide
-// una hoja o mesa lisa y clara). Es "construcción" lo que tiene un color
-// vivo distinto al del fondo, o lo que es mucho más oscuro que el fondo.
-// Las sombras suaves (grises, poco más oscuras que la hoja) quedan afuera.
-function mascaraPorFondo({ w, h, datos }) {
+// una hoja o mesa lisa). Es "construcción" lo que tiene un color vivo distinto
+// al del fondo, o lo que es mucho más oscuro que el fondo. Las sombras suaves
+// (grises, poco más oscuras que la hoja) quedan afuera.
+//
+// Con `grises` (guías de vigas grises, como las del kit NXT) eso no alcanza,
+// porque la pieza se parece a una sombra. Entonces:
+//  - sobre un fondo de color (cartulina, mesa de madera) es construcción todo
+//    lo que perdió el color del fondo: una sombra oscurece la hoja pero le
+//    deja el color, una viga gris no;
+//  - sobre un fondo blanco o gris, lo que es más oscuro que el fondo de esa
+//    zona de la foto (ahí sí pueden colarse sombras fuertes).
+function mascaraPorFondo({ w, h, datos }, grises) {
   const rs = [], gs = [], bs = [];
+  const lados = { arr: [], aba: [], izq: [], der: [] };
   const borde = Math.max(2, Math.round(Math.min(w, h) * 0.05));
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       if (x >= borde && x < w - borde && y >= borde && y < h - borde) continue;
       const i = (y * w + x) * 4;
       rs.push(datos[i]); gs.push(datos[i + 1]); bs.push(datos[i + 2]);
+      const v = Math.max(datos[i], datos[i + 1], datos[i + 2]) / 255;
+      if (y < borde) lados.arr.push(v); else if (y >= h - borde) lados.aba.push(v);
+      if (x < borde) lados.izq.push(v); else if (x >= w - borde) lados.der.push(v);
     }
   }
   const fr = mediana(rs), fg = mediana(gs), fb = mediana(bs);
   const [fh, fs, fv] = aHSV(fr, fg, fb);
+  // la luz casi nunca es pareja: el brillo del fondo se interpola entre los bordes
+  const vArr = mediana(lados.arr), vAba = mediana(lados.aba), vIzq = mediana(lados.izq), vDer = mediana(lados.der);
   const fondoColorido = fs >= 0.25;
   const m = new Uint8Array(w * h);
-  for (let i = 0; i < w * h; i++) {
-    const r = datos[i * 4], g = datos[i * 4 + 1], b = datos[i * 4 + 2];
-    const [hh, s, v] = aHSV(r, g, b);
-    let dh = Math.abs(hh - fh); if (dh > 180) dh = 360 - dh;
-    const colorVivo = s > 0.38 && v > 0.22 && (!fondoColorido || dh > 35) && s > fs + 0.18;
-    const muyOscuro = v < Math.min(0.3, fv * 0.45);
-    m[i] = (colorVivo || muyOscuro) ? 1 : 0;
+  for (let y = 0; y < h; y++) {
+    const vVert = vArr + (vAba - vArr) * (y / (h - 1));
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const r = datos[i * 4], g = datos[i * 4 + 1], b = datos[i * 4 + 2];
+      const [hh, s, v] = aHSV(r, g, b);
+      const vLocal = (vVert + vIzq + (vDer - vIzq) * (x / (w - 1))) / 2;
+      let dh = Math.abs(hh - fh); if (dh > 180) dh = 360 - dh;
+      const colorVivo = s > 0.38 && v > 0.22 && (!fondoColorido || dh > 35) && s > fs + 0.18;
+      const muyOscuro = v < Math.min(0.3, vLocal * 0.45);
+      let es = colorVivo || muyOscuro;
+      if (grises && !es) {
+        if (fondoColorido) es = s < Math.min(0.3, fs * 0.5) || (dh > 35 && s > 0.3);
+        else es = v < vLocal * 0.8;
+      }
+      m[i] = es ? 1 : 0;
+    }
   }
   return { mascara: m, fondo: { r: fr, g: fg, b: fb, s: fs, v: fv } };
 }
@@ -163,18 +187,27 @@ function limpiarMascara(m, w, h) {
   return m;
 }
 
-// Descriptor de la construcción: cuadrícula G×G ajustada a su caja (ocupación
-// y color dominante de cada celda) + reparto global de colores.
-function describir(img, mascara) {
+// Descriptor de la construcción: cuadrícula G×G ajustada a su caja, con la
+// parte de cada celda que está cubierta y su color dominante, + reparto global
+// de colores. La cobertura se suaviza con las celdas vecinas: una viga fina
+// corrida media celda tiene que seguir pareciéndose a sí misma.
+// `giro` (radianes) describe la misma imagen girada alrededor de su centro.
+function describir(img, mascara, giro = 0) {
   const { w, h, datos } = img;
-  let minX = w, minY = h, maxX = -1, maxY = -1, area = 0;
+  const co = Math.cos(giro), se = Math.sin(giro), cx = w / 2, cy = h / 2;
+  const girar = (x, y) => [cx + (x - cx) * co - (y - cy) * se, cy + (x - cx) * se + (y - cy) * co];
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, area = 0;
+  let pMinX = w, pMinY = h, pMaxX = -1, pMaxY = -1;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (!mascara[y * w + x]) continue;
     area++;
-    if (x < minX) minX = x; if (x > maxX) maxX = x;
-    if (y < minY) minY = y; if (y > maxY) maxY = y;
+    if (x < pMinX) pMinX = x; if (x > pMaxX) pMaxX = x;
+    if (y < pMinY) pMinY = y; if (y > pMaxY) pMaxY = y;
+    const [xr, yr] = giro ? girar(x, y) : [x, y];
+    if (xr < minX) minX = xr; if (xr > maxX) maxX = xr;
+    if (yr < minY) minY = yr; if (yr > maxY) maxY = yr;
   }
-  if (maxX < 0) return null;
+  if (pMaxX < 0) return null;
   const bw = maxX - minX + 1, bh = maxY - minY + 1;
   const lado = Math.max(bw, bh);
   // la caja se centra en un cuadrado: así se compara también la proporción
@@ -184,7 +217,8 @@ function describir(img, mascara) {
   const porClase = new Float32Array(G * G * N_CLASES);
   const hist = new Float32Array(N_CLASES);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const gx = Math.floor(((x - ox) / lado) * G), gy = Math.floor(((y - oy) / lado) * G);
+    const [xr, yr] = giro ? girar(x, y) : [x, y];
+    const gx = Math.floor(((xr - ox) / lado) * G), gy = Math.floor(((yr - oy) / lado) * G);
     if (gx < 0 || gy < 0 || gx >= G || gy >= G) continue;
     const c = gy * G + gx;
     total[c]++;
@@ -195,24 +229,39 @@ function describir(img, mascara) {
     porClase[c * N_CLASES + k]++;
     hist[k]++;
   }
-  const ocupada = new Uint8Array(G * G);
+  // cobertura (0–1) y clase de cada celda, suavizadas con las 8 vecinas
+  const cob = new Float32Array(G * G);
   const clase = new Int8Array(G * G).fill(-1);
-  for (let c = 0; c < G * G; c++) {
-    if (!total[c] || cuenta[c] / total[c] < 0.4) continue;
-    ocupada[c] = 1;
+  const votos = new Float32Array(N_CLASES);
+  for (let gy = 0; gy < G; gy++) for (let gx = 0; gx < G; gx++) {
+    let suma = 0, pesos = 0;
+    votos.fill(0);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = gx + dx, y = gy + dy;
+      const p = (dx ? 1 : 2) * (dy ? 1 : 2);
+      pesos += p;
+      if (x < 0 || y < 0 || x >= G || y >= G) continue;
+      const c = y * G + x;
+      if (!total[c]) continue;
+      suma += p * cuenta[c] / total[c];
+      for (let k = 0; k < N_CLASES; k++) votos[k] += p * porClase[c * N_CLASES + k];
+    }
+    const c = gy * G + gx;
+    cob[c] = suma / pesos;
+    if (cob[c] < 0.04) { cob[c] = 0; continue; }
     let mejor = 0;
-    for (let k = 1; k < N_CLASES; k++) if (porClase[c * N_CLASES + k] > porClase[c * N_CLASES + mejor]) mejor = k;
+    for (let k = 1; k < N_CLASES; k++) if (votos[k] > votos[mejor]) mejor = k;
     clase[c] = mejor;
   }
   let suma = 0;
   for (let k = 0; k < N_CLASES; k++) suma += hist[k];
   if (suma) for (let k = 0; k < N_CLASES; k++) hist[k] /= suma;
   return {
-    ocupada, clase, hist: Array.from(hist),
+    cob, clase, hist: Array.from(hist),
     proporcion: bw / bh,
     cobertura: area / (w * h),
-    caja: { x: minX / w, y: minY / h, w: bw / w, h: bh / h },
-    tocaBorde: minX <= 1 || minY <= 1 || maxX >= w - 2 || maxY >= h - 2,
+    caja: { x: pMinX / w, y: pMinY / h, w: (pMaxX - pMinX + 1) / w, h: (pMaxY - pMinY + 1) / h },
+    tocaBorde: pMinX <= 1 || pMinY <= 1 || pMaxX >= w - 2 || pMaxY >= h - 2,
   };
 }
 
@@ -221,23 +270,37 @@ export async function describirRender(dataURL) {
   const img = await cargarImagen(dataURL);
   const px = leerPixeles(img);
   if (!px) return null;
-  return describir(px, mascaraPorAlfa(px));
+  const d = describir(px, mascaraPorAlfa(px));
+  // modelo casi sin colores (vigas grises y pines negros): se compara sobre
+  // todo por la forma
+  if (d) d.acromatico = d.hist[NEGRO] + d.hist[GRIS] + d.hist[BLANCO] >= 0.8;
+  return d;
 }
 
-// Descriptor de una foto (cámara o archivo).
-export function describirFoto(fuente) {
+// La foto se describe también un poco girada para cada lado: junto con las
+// referencias (una cada 20°) cubre cualquier giro de la construcción sobre la mesa.
+const GIROS_FOTO = [-7, 7];
+
+// Descriptor de una foto (cámara o archivo). Con `grises: true` se recorta
+// pensando en piezas grises (ver mascaraPorFondo).
+export function describirFoto(fuente, { grises = false } = {}) {
   const px = leerPixeles(fuente);
   if (!px) return { error: 'No se pudo leer la imagen.' };
-  const { mascara, fondo } = mascaraPorFondo(px);
+  const { mascara, fondo } = mascaraPorFondo(px, grises);
   limpiarMascara(mascara, px.w, px.h);
   const d = describir(px, mascara);
-  if (!d || d.cobertura < 0.012) {
-    return { error: 'No encuentro la construcción en la foto. Ponela sobre una hoja blanca, con buena luz, y acercá la cámara.' };
+  const consejo = grises
+    ? 'Ponela sobre una hoja lisa (mejor si es de color), con buena luz, y sacá la foto desde arriba.'
+    : 'Ponela sobre una hoja blanca, con buena luz, y acercá la cámara.';
+  if (!d || d.cobertura < (grises ? 0.006 : 0.012)) {
+    return { error: 'No encuentro la construcción en la foto. ' + consejo };
   }
-  if (d.cobertura > 0.8) {
-    return { error: 'La construcción ocupa casi toda la foto (o el fondo tiene muchos colores). Alejá un poco la cámara y usá un fondo liso y claro.' };
+  if (d.cobertura > (grises ? 0.6 : 0.8)) {
+    return { error: 'No puedo separar la construcción del fondo (ocupa casi toda la foto, hay mucha sombra o el fondo no es liso). ' + consejo };
   }
   d.fondo = fondo;
+  d.grises = grises;
+  d.giros = GIROS_FOTO.map(g => describir(px, mascara, g * Math.PI / 180)).filter(Boolean);
   return d;
 }
 
@@ -258,6 +321,7 @@ export function cargarImagen(url) {
 // también corriendo la cuadrícula una celda para cada lado y se toma lo mejor.
 const CORRIMIENTOS = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
 
+// a: la foto; b: la referencia.
 export function compararDescriptores(a, b) {
   let mejorForma = 0, mejorLugar = 0;
   for (const [dx, dy] of CORRIMIENTOS) {
@@ -265,10 +329,12 @@ export function compararDescriptores(a, b) {
     for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) {
       const ca = y * G + x;
       const xb = x + dx, yb = y + dy;
-      const dentro = xb >= 0 && yb >= 0 && xb < G && yb < G;
-      const oa = a.ocupada[ca], ob = dentro ? b.ocupada[yb * G + xb] : 0;
-      if (oa || ob) union++;
-      if (oa && ob) { inter++; lugar += AFINIDAD[a.clase[ca]][b.clase[yb * G + xb]]; }
+      const cb = (xb >= 0 && yb >= 0 && xb < G && yb < G) ? yb * G + xb : -1;
+      const oa = a.cob[ca], ob = cb < 0 ? 0 : b.cob[cb];
+      if (!oa && !ob) continue;
+      const mn = oa < ob ? oa : ob;
+      union += oa > ob ? oa : ob;
+      if (mn > 0) { inter += mn; lugar += mn * AFINIDAD[a.clase[ca]][b.clase[cb]]; }
     }
     if (!union) continue;
     const forma = inter / union, lug = lugar / union;
@@ -290,7 +356,11 @@ export function compararDescriptores(a, b) {
     if (m > 0) { vecino += m * AFINIDAD[i][j]; sobraA[i] -= m; sobraB[j] -= m; }
   }
   const colores = Math.min(1, comun + vecino);
-  const total = 0.25 * mejorForma + 0.5 * mejorLugar + 0.25 * colores;
+  // con vigas grises el color casi no dice nada (y el tono cambia de un kit a
+  // otro): manda la forma
+  const total = b.acromatico
+    ? 0.7 * mejorForma + 0.2 * mejorLugar + 0.1 * colores
+    : 0.25 * mejorForma + 0.5 * mejorLugar + 0.25 * colores;
   return { forma: mejorForma, lugar: mejorLugar, colores, total };
 }
 
@@ -298,11 +368,12 @@ export function compararDescriptores(a, b) {
 // Referencias: el modelo de la guía dibujado desde muchos ángulos
 // ============================================================
 
-// Direcciones de cámara: alrededor del modelo cada 20° y a cuatro alturas
-// (desde casi de frente hasta bastante desde arriba).
+// Direcciones de cámara: alrededor del modelo cada 20° y a cinco alturas
+// (desde casi de frente hasta casi desde arriba, que es como se fotografía
+// una construcción plana apoyada en la mesa).
 export function direccionesDeReferencia() {
   const dirs = [];
-  for (const elev of [12, 28, 44, 60]) {
+  for (const elev of [12, 28, 44, 60, 80]) {
     const e = elev * Math.PI / 180;
     for (let g = 0; g < 360; g += 20) {
       const y = g * Math.PI / 180;
@@ -325,7 +396,8 @@ export async function prepararReferencias(motor, pasos, avance) {
     if (desc) vistas.push({ dir: dirs[i], desc });
     if (avance) avance((i + 1) / dirs.length);
   }
-  return { vistas, pasos, parciales: new Map(), motor };
+  const grises = vistas.filter(v => v.desc.acromatico).length > vistas.length / 2;
+  return { vistas, pasos, parciales: new Map(), motor, grises };
 }
 
 async function descriptorParcial(ref, hastaPaso, dir) {
@@ -350,8 +422,12 @@ async function descriptorParcial(ref, hastaPaso, dir) {
 // desde un ángulo que no está entre las referencias da entre 0.65 y 0.8; un
 // modelo distinto (otro desafío, con colores parecidos) queda cerca de 0.5.
 const CRUDO_MIN = 0.42, CRUDO_MAX = 0.8;
-export function puntajeDesdeCrudo(v) {
-  return Math.round(100 * Math.max(0, Math.min(1, (v - CRUDO_MIN) / (CRUDO_MAX - CRUDO_MIN))));
+// Con vigas grises (se compara casi solo la silueta, que es fina) el mismo
+// modelo da entre 0.65 y 0.85, y uno distinto no pasa de 0.46.
+const CRUDO_MIN_GRISES = 0.45, CRUDO_MAX_GRISES = 0.75;
+export function puntajeDesdeCrudo(v, grises = false) {
+  const [a, b] = grises ? [CRUDO_MIN_GRISES, CRUDO_MAX_GRISES] : [CRUDO_MIN, CRUDO_MAX];
+  return Math.round(100 * Math.max(0, Math.min(1, (v - a) / (b - a))));
 }
 
 function nombreNivel(p) {
@@ -384,11 +460,13 @@ export async function evaluarLocal(ref, foto) {
   if (foto.error) return { error: foto.error };
 
   let mejor = null;
-  for (const v of ref.vistas) {
-    const c = compararDescriptores(foto, v.desc);
-    if (!mejor || c.total > mejor.c.total) mejor = { c, v };
+  for (const f of [foto, ...(foto.giros || [])]) {
+    for (const v of ref.vistas) {
+      const c = compararDescriptores(f, v.desc);
+      if (!mejor || c.total > mejor.c.total) mejor = { c, v, f };
+    }
   }
-  let puntaje = puntajeDesdeCrudo(mejor.c.total);
+  let puntaje = puntajeDesdeCrudo(mejor.c.total, ref.grises);
 
   // ¿se parece más a un paso intermedio? (construcción a medio hacer)
   const nPasos = ref.pasos.length;
@@ -396,7 +474,7 @@ export async function evaluarLocal(ref, foto) {
   for (let i = 0; i < nPasos - 1; i++) {
     const d = await descriptorParcial(ref, i, mejor.v.dir);
     if (!d) continue;
-    const c = compararDescriptores(foto, d);
+    const c = compararDescriptores(mejor.f, d);
     if (c.total > crudoPaso + 0.04) { crudoPaso = c.total; pasoEstimado = i + 1; }
   }
   // una construcción a medio hacer no puede puntuar más que su avance
@@ -408,6 +486,8 @@ export async function evaluarLocal(ref, foto) {
   const hRef = mejor.v.desc.hist;
   for (let k = 0; k < N_CLASES; k++) {
     const esperado = hRef[k], visto = foto.hist[k];
+    const sinColor = k === NEGRO || k === GRIS || k === BLANCO;
+    if (ref.grises && sinColor) continue;   // el tono de gris cambia de un kit a otro
     if (esperado >= 0.06 && visto < esperado * 0.35 && porColor.has(k)) {
       const items = (porColor.get(k) || []).slice(0, 3)
         .map(it => `${it.cantidad} × ${it.nombre} (paso ${it.paso})`).join(', ');
@@ -423,7 +503,12 @@ export async function evaluarLocal(ref, foto) {
     else if (pf < pr / 1.35) observaciones.push({ tipo: 'forma', texto: 'La construcción se ve más alta (o más angosta) que el modelo.' });
     else observaciones.push({ tipo: 'forma', texto: 'La silueta no coincide del todo con el modelo: fijate si falta alguna parte.' });
   }
-  if (foto.fondo && foto.fondo.s >= 0.25) observaciones.push({ tipo: 'foto', texto: 'El fondo de la foto tiene color: sobre una hoja blanca la comparación sale mucho mejor.' });
+  if (ref.grises) {
+    if (puntaje < 85) observaciones.push({ tipo: 'foto', texto: 'Acomodá el mecanismo en escuadra, igual que en el dibujo, y sacá la foto bien desde arriba.' });
+    if (foto.fondo && foto.fondo.s < 0.25) observaciones.push({ tipo: 'foto', texto: 'Con piezas grises la comparación sale mejor sobre una hoja lisa de color (una cartulina): ahí las sombras no molestan.' });
+  } else if (foto.fondo && foto.fondo.s >= 0.25) {
+    observaciones.push({ tipo: 'foto', texto: 'El fondo de la foto tiene color: sobre una hoja blanca la comparación sale mucho mejor.' });
+  }
   if (foto.tocaBorde) observaciones.push({ tipo: 'foto', texto: 'La construcción toca el borde de la foto: alejá un poco la cámara para que entre entera.' });
   if (pasoEstimado < nPasos) {
     observaciones.unshift({ tipo: 'avance', texto: `Se parece más al modelo del paso ${pasoEstimado} de ${nPasos}: ¿faltan los últimos pasos?` });
@@ -487,13 +572,15 @@ const ESQUEMA_EVALUACION = {
   },
 };
 
-const SISTEMA_EVALUACION = `Sos un docente de taller de robótica y construcción que evalúa lo que arman chicos de escuela con bloques tipo LEGO. Te dan la guía de armado (pasos y piezas), una imagen del modelo terminado dibujado en 3D y la foto de lo que construyó un equipo.
+const SISTEMA_EVALUACION = `Sos un docente de taller de robótica y construcción que evalúa lo que arman chicos de escuela con piezas tipo LEGO: ladrillos clásicos, o vigas con agujeros y pines del kit Mindstorms NXT. Te dan la guía de armado (pasos y piezas), una imagen del modelo terminado dibujado en 3D y la foto de lo que construyó un equipo.
 
 Compará la foto con el modelo y evaluá solo lo que se puede ver. La foto está sacada con una cámara común, desde un ángulo cualquiera, con la luz del aula: el ángulo, las sombras y los tonos de color distintos a los del dibujo no son errores. Sí son errores las piezas que faltan, sobran o están en otro lugar, los colores cambiados entre partes, las partes torcidas o mal encastradas y lo que rompe la simetría del modelo. Si una parte queda tapada en la foto, marcala como "no_se_ve" en vez de suponer que está mal.
 
 Sé exigente pero justo con los puntajes: una construcción igual al modelo merece 90 o más; una a la que le falta un paso entero no debería pasar de 75. Si en la foto no hay una construcción de bloques, o es claramente otra cosa, poné es_la_construccion en false y puntajes bajos.
 
-La devolución la van a leer los chicos: escribila en español rioplatense, corta, concreta y alentadora, nombrando las piezas por su color y su lugar ("la placa azul del tablero"), sin tecnicismos.`;
+Si la guía es un mecanismo de vigas y pines: las vigas pueden ser de otro tono de gris (o de otro color) que en el dibujo y eso no es un error; lo que importa es el largo de cada viga, en qué agujero va cada pin y qué viga va arriba de cuál. Las uniones con un solo pin son bisagras: si una parte móvil aparece girada respecto del dibujo, no es un error de armado (mencionalo solo como sugerencia para la foto). Sí es un error un pin que falta, una viga de otro largo o tomada por otro agujero, o una unión que tenía que ser rígida (dos pines) y quedó con uno. En "calidad" mirá que los pines estén hundidos hasta el tope y las vigas bien apoyadas una sobre otra.
+
+La devolución la van a leer los chicos: escribila en español rioplatense, corta, concreta y alentadora, nombrando las piezas por su lugar y su color o su largo ("la placa azul del tablero", "la viga de 9 de la base"), sin tecnicismos.`;
 
 // Texto de la guía que recibe la IA (pasos, piezas y criterios).
 export function textoGuiaParaIA(guia) {
