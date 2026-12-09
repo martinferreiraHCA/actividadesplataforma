@@ -482,6 +482,25 @@ pistón con el relieve) para arcilla, jabón en frío y bombas de baño. Un `.st
 - Exportación STL (unión) y 3MF multicolor con una parte por color; vista 3D del adorno armado o de las mitades como se
   imprimen.
 
+## Ensamble con LEGO → Desafíos con cámara e IA
+
+`lego-desafios.html` suma a las guías LEGO la **evaluación de lo construido**. Trae tres desafíos de 10 minutos
+(puente, grúa y avión, en `lego-desafios-datos.js`, también disponibles como plantillas del editor) y acepta la guía
+que esté cargada en `lego.html`.
+
+- **Hoja A4 de una página**: modelo terminado, lista de piezas con miniaturas, los pasos (con las piezas nuevas
+  resaltadas), lo que se revisa antes de la foto y la prueba final. Se imprime sin márgenes desde el navegador.
+- **Comparación con la cámara** (`lego-evaluar.js`, sin servidor ni claves): el modelo de la guía se dibuja desde 72
+  direcciones; la foto se recorta del fondo (se pide una hoja blanca), se reduce a una cuadrícula de 24×24 y se compara
+  silueta, reparto de colores y color de cada celda contra cada vista. El mejor calce da el puntaje; además se prueba
+  contra los pasos intermedios para detectar una construcción a medio hacer y se avisa qué color falta o sobra. Es una
+  estimación de parecido visual: la calibración se hizo con fotos sintéticas, no con fotos reales de aula.
+- **Devolución con IA** (opcional): con una clave de API de Anthropic que el docente carga en su navegador, la foto, el
+  render del modelo y el texto de la guía van directo a la API de Claude (`claude-opus-5-5` por defecto, salida
+  estructurada en JSON) y vuelve completitud, fidelidad, calidad de la construcción, estado por paso y un mensaje para
+  el equipo. Sin clave: imagen comparativa + consigna para pegar en ChatGPT, Claude o Gemini.
+- **Tabla de resultados** por equipo, guardada en el navegador y exportable a `.csv`.
+
 ## Tecnología
 
 - HTML + CSS + Vanilla JS (ES modules)
@@ -527,6 +546,9 @@ Sección Diseño:
 /kinect-puente-cliente.js ← Cliente del puente local (compartido)
 /arenero.html /.js /.css  ← Arenero de realidad aumentada (AR Sandbox)
 /arenero-proyector.html   ← Ventana del proyector con calibración de esquinas
+/lego-desafios.html /.js /.css ← Desafíos LEGO de 10 minutos: hoja A4, cámara y devolución con IA
+/lego-desafios-datos.js   ← Los tres desafíos (puente, grúa, avión) en el formato de texto de las guías
+/lego-evaluar.js          ← Comparación foto ↔ modelo 3D y evaluación con la API de Claude
 /ia3d.html /.js /.css     ← Pieza 3D con IA (prompt técnico → OpenSCAD editable)
 /ia3d-prompt.js /ia3d-scad.js /ia3d-render-worker.js /ia3d/fuentes/
 ```
