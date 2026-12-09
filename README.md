@@ -484,14 +484,17 @@ pistón con el relieve) para arcilla, jabón en frío y bombas de baño. Un `.st
 
 ## Ensamble con LEGO → Desafíos con cámara e IA
 
-`lego-desafios.html` suma a las guías LEGO la **evaluación de lo construido**. Trae tres desafíos de 10 minutos
-(puente, grúa y avión, en `lego-desafios-datos.js`, también disponibles como plantillas del editor) y acepta la guía
+`lego-desafios.html` suma a las guías LEGO la **evaluación de lo construido**. Trae cuatro mecanismos de 10 minutos
+para armar con vigas y pines del kit NXT (puente levadizo, grúa con pluma móvil, pinza extensible y limpiaparabrisas:
+máquinas simples con bisagras) y tres desafíos con ladrillos clásicos (puente, grúa y avión); están en
+`lego-desafios-datos.js` y también como plantillas del editor. y acepta la guía
 que esté cargada en `lego.html`.
 
 - **Hoja A4 de una página**: modelo terminado, lista de piezas con miniaturas, los pasos (con las piezas nuevas
   resaltadas), lo que se revisa antes de la foto y la prueba final. Se imprime sin márgenes desde el navegador.
-- **Comparación con la cámara** (`lego-evaluar.js`, sin servidor ni claves): el modelo de la guía se dibuja desde 72
-  direcciones; la foto se recorta del fondo (se pide una hoja blanca), se reduce a una cuadrícula de 24×24 y se compara
+- **Comparación con la cámara** (`lego-evaluar.js`, sin servidor ni claves): el modelo de la guía se dibuja desde 90
+  direcciones; la foto se recorta del fondo (hoja blanca para ladrillos de colores; para vigas grises, mejor una hoja
+  de color: se separa lo que no tiene el color del fondo), se reduce a una cuadrícula de 32×32 y se compara
   silueta, reparto de colores y color de cada celda contra cada vista. El mejor calce da el puntaje; además se prueba
   contra los pasos intermedios para detectar una construcción a medio hacer y se avisa qué color falta o sobra. Es una
   estimación de parecido visual: la calibración se hizo con fotos sintéticas, no con fotos reales de aula.
@@ -547,7 +550,7 @@ Sección Diseño:
 /arenero.html /.js /.css  ← Arenero de realidad aumentada (AR Sandbox)
 /arenero-proyector.html   ← Ventana del proyector con calibración de esquinas
 /lego-desafios.html /.js /.css ← Desafíos LEGO de 10 minutos: hoja A4, cámara y devolución con IA
-/lego-desafios-datos.js   ← Los tres desafíos (puente, grúa, avión) en el formato de texto de las guías
+/lego-desafios-datos.js   ← Los desafíos (mecanismos NXT y ladrillos clásicos) en el formato de texto de las guías
 /lego-evaluar.js          ← Comparación foto ↔ modelo 3D y evaluación con la API de Claude
 /ia3d.html /.js /.css     ← Pieza 3D con IA (prompt técnico → OpenSCAD editable)
 /ia3d-prompt.js /ia3d-scad.js /ia3d-render-worker.js /ia3d/fuentes/

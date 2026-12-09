@@ -148,7 +148,7 @@ notas: 40→8: ahora al revés, ¡el chico gira 5 veces por cada vuelta del gran
   // con la cámara): acá se pueden retocar como cualquier otra guía.
   ...DESAFIOS_LEGO.map(d => ({
     id: 'desafio-' + d.id,
-    nombre: `${d.emoji} Desafío: ${d.nombre.toLowerCase()} (${d.minutos} min)`,
+    nombre: `${d.emoji} Desafío: ${d.nombre.toLowerCase()} (${d.kit === 'nxt' ? 'vigas NXT' : 'ladrillos'}, ${d.minutos} min)`,
     descripcion: d.objetivo + ' Se evalúa con la cámara en «Desafíos con cámara e IA».',
     texto: d.texto,
   })),
