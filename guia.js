@@ -290,6 +290,23 @@ notas: Pista para el alumno.</pre>
           "ver hasta el paso" muestra el modelo en cualquier etapa intermedia.</li>
         </ul>
 
+        <h4 class="guia-h">Desafíos de 10 minutos y evaluación con la cámara</h4>
+        <p class="guia-p">En <strong>«Desafíos con cámara e IA»</strong> (menú Ensamble con LEGO) hay tres desafíos
+        cortos ya armados — <strong>puente, grúa y avión</strong> — con la guía resumida en <strong>una sola hoja
+        A4</strong>. También funciona con la guía que tengas cargada en el editor.</p>
+        <ul class="guia-lista">
+          <li><strong>La cámara</strong> — el equipo apoya la construcción sobre una hoja blanca y saca la foto. La
+          página la compara con el modelo 3D de la guía visto desde muchos ángulos y da un <strong>puntaje de
+          parecido</strong> (silueta, colores y lugar de cada color), con avisos del tipo «casi no veo verde: revisá el
+          paso 4». Todo se calcula en el dispositivo; es una estimación que depende de la luz y del fondo.</li>
+          <li><strong>La IA</strong> (opcional) — con una clave de API de Anthropic, Claude mira la foto junto al
+          modelo y la guía, y devuelve completitud, ubicación de las piezas, calidad de la construcción, el estado
+          de cada paso y un mensaje para el equipo. Sin clave, se descarga una imagen comparativa y se copia la
+          consigna para pegarla en la IA que uses siempre.</li>
+          <li><strong>La tabla</strong> — cada resultado se puede anotar con el nombre del equipo y descargar como
+          <code>.csv</code>.</li>
+        </ul>
+
         <h4 class="guia-h">Importar un modelo que ya tenés armado</h4>
         <p class="guia-p">Si el modelo ya está hecho en la computadora, no hace falta escribirlo de nuevo: en la
         pestaña <strong>«Importar modelo 3D»</strong> arrastrás el archivo y la página lo analiza. Reconoce cada pieza

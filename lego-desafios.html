@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Desafíos LEGO con cámara e IA — Generador de Actividades</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta name="description" content="Desafíos LEGO de 10 minutos (puente, grúa y avión) con guía de una hoja A4 y evaluación con la cámara: compara la construcción con el modelo terminado y, opcionalmente, una IA con visión da la devolución.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;700&family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="templatemo-axis-industrial.css">
+<link rel="stylesheet" href="generador.css">
+<link rel="stylesheet" href="scratch.css">
+<link rel="stylesheet" href="lego-desafios.css">
+<script type="importmap">
+{ "imports": { "three": "./lego/vendor/three.module.min.js" } }
+</script>
+</head>
+<body>
+
+<!-- ====== HEADER ====== -->
+<header class="header">
+  <div class="header__inner header__inner--centrado">
+    <span class="header__product">Generador de Actividades</span>
+    <nav class="header__nav" id="headerNav">
+      <a href="index.html">Inicio</a>
+      <a href="editor.html?tipo=cuestionario">Editor</a>
+      <span class="nav-desplegable">
+        <a href="scratch.html">Fichas Scratch · micro:bit ▾</a>
+        <span class="nav-desplegable__panel">
+          <a href="scratch.html">Editor de fichas</a>
+          <a href="informe-proyecto.html">📋 Informe de proyecto (.sb3 / .hex)</a>
+        </span>
+      </span>
+      <span class="nav-desplegable">
+        <a href="lego.html" class="active" id="navLego">Ensamble con LEGO ▾</a>
+        <span class="nav-desplegable__panel">
+          <a href="lego.html">Editor de guías</a>
+          <a href="lego-desafios.html">📷 Desafíos con cámara e IA</a>
+          <a href="lego-calibrar.html" id="linkCalibradorNav" title="Banco de calibración de piezas (herramienta del administrador)">🔧 Calibrador</a>
+        </span>
+      </span>
+      <span class="nav-desplegable">
+        <a href="protocolos.html">Diseño ▾</a>
+        <span class="nav-desplegable__panel">
+          <a href="protocolos.html">🧪 Protocolos de práctico</a>
+          <a href="instrumentos.html">📏 Banco de instrumentos</a>
+          <a href="papel3d.html">📐 Diseño 3D con papel</a>
+          <a href="sello3d.html">🧊 Sello 3D desde una imagen</a>
+          <a href="galletitas.html">🍪 Moldes de galletitas</a>
+          <a href="moldes.html">🕯️ Moldes para colar (STL)</a>
+          <a href="navidad.html">🎄 Adornos de Navidad</a>
+          <a href="escaneo3d.html">🎥 Escaneo 3D con Kinect</a>
+          <a href="arenero.html">🏖️ Arenero de realidad aumentada</a>
+          <a href="ia3d.html">🤖 Pieza 3D con IA</a>
+          <a href="sombras.html">🔦 Sombras recortadas (aula)</a>
+        </span>
+      </span>
+      <a href="#" class="header__ayuda" data-abrir-guia>Guía</a>
+    </nav>
+    <div class="tema-switcher" id="temaSwitcher">
+      <span class="tema-switcher__label">¿No te gusta el color? Cambialo:</span>
+      <button class="tema-btn active" data-tema="sereno" title="Crema (recomendado)"><span class="tema-btn__dot"></span></button>
+      <button class="tema-btn" data-tema="" title="Claro"><span class="tema-btn__dot"></span></button>
+      <button class="tema-btn" data-tema="nocturno" title="Nocturno"><span class="tema-btn__dot"></span></button>
+      <button class="tema-btn" data-tema="amigable" title="Amigable"><span class="tema-btn__dot"></span></button>
+      <button class="tema-btn" data-tema="hca" title="Azul"><span class="tema-btn__dot"></span></button>
+    </div>
+    <button class="header__burger" id="headerBurger" aria-label="Abrir menú" aria-expanded="false"><span></span><span></span><span></span></button>
+  </div>
+</header>
+
+
+
+<!-- ====== INTRO ====== -->
+<section class="editor-section">
+  <div class="container">
+    <div class="section__header reveal">
+      <div class="section__eyebrow">// Construir, sacar la foto y evaluar</div>
+      <h2 class="section__title">Desafíos LEGO<br>de 10 minutos<span class="accent">.</span></h2>
+    </div>
+    <p class="scratch-intro">
+      Tres desafíos cortos — <strong>un puente</strong>, <strong>una grúa</strong> y <strong>un avión</strong> — con una
+      guía de armado que entra en <strong>una sola hoja A4</strong>. Cuando el equipo termina, pone la construcción
+      frente a la <strong>cámara</strong> y la página la compara con el modelo terminado: mide <strong>qué tan
+      parecida quedó</strong> (silueta, colores y lugar de cada color) y avisa qué revisar. Si querés una devolución
+      más fina, una <strong>IA con visión</strong> mira la foto junto a la guía y evalúa también la
+      <strong>calidad de la construcción</strong>. También sirve para <strong>la guía que tengas armada en el editor</strong>.
+    </p>
+    <div class="primeros-pasos">
+      <div class="paso-rapido">
+        <span class="paso-rapido__num">PASO 01</span>
+        <span class="paso-rapido__titulo">Elegí el desafío</span>
+        <span class="paso-rapido__texto">Puente, grúa, avión o la guía que armaste en el editor.</span>
+      </div>
+      <div class="paso-rapido">
+        <span class="paso-rapido__num">PASO 02</span>
+        <span class="paso-rapido__titulo">Imprimí la hoja</span>
+        <span class="paso-rapido__texto">Una página A4 con las piezas, los pasos y lo que se va a evaluar.</span>
+      </div>
+      <div class="paso-rapido">
+        <span class="paso-rapido__num">PASO 03</span>
+        <span class="paso-rapido__titulo">A construir</span>
+        <span class="paso-rapido__texto">10 minutos de reloj por equipo.</span>
+      </div>
+      <div class="paso-rapido">
+        <span class="paso-rapido__num">PASO 04</span>
+        <span class="paso-rapido__titulo">Foto y puntaje</span>
+        <span class="paso-rapido__texto">La cámara compara la construcción con el modelo y da el puntaje.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ====== PASO 1: ELEGIR ====== -->
+<section class="editor-section editor-section--surface">
+  <div class="container">
+    <div class="section__eyebrow" style="margin-bottom:1.2rem">// Paso 1 — Elegí el desafío</div>
+    <div class="dz-tarjetas" id="dzTarjetas"></div>
+    <p class="ia-catalogo__ayuda" style="margin-top:0.9rem">
+      Los tres desafíos usan solo ladrillos y placas clásicos, en colores bien distintos: es más fácil encontrar las
+      piezas y la cámara reconoce mejor cada parte. Para cambiarles piezas o colores, abrilos en el
+      <a href="lego.html">editor de guías</a> (están entre las plantillas) y volvé acá con «Mi guía del editor».
+    </p>
+  </div>
+</section>
+
+
+<!-- ====== PASO 2: LA HOJA A4 ====== -->
+<section class="editor-section">
+  <div class="container">
+    <div class="section__eyebrow" style="margin-bottom:0.6rem">// Paso 2 — La guía en una hoja A4</div>
+    <p class="exportar-intro">
+      Todo el desafío en una página: el modelo terminado, las piezas que hay que buscar, los pasos y lo que se evalúa
+      al final. En «Imprimir» elegí <strong>A4</strong>, <strong>sin márgenes</strong> (o «márgenes: ninguno») y
+      activá los <strong>gráficos de fondo</strong>.
+    </p>
+    <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem">
+      <button class="btn btn--primary" id="dzImprimir">🖨 Imprimir / guardar PDF (1 hoja A4)</button>
+      <label class="scratch-check"><input type="checkbox" id="dzResaltar" checked> Resaltar en cada paso las piezas nuevas</label>
+      <span class="ld-estado" id="dzEstadoHoja"></span>
+    </div>
+    <div class="alerta alerta--aviso" id="dzAvisoHoja" style="display:none;margin-bottom:1rem"></div>
+    <div class="dz-hoja-marco" id="dzHojaMarco"></div>
+  </div>
+</section>
+
+
+<!-- ====== PASO 3: LA CÁMARA ====== -->
+<section class="editor-section editor-section--surface">
+  <div class="container">
+    <div class="section__eyebrow" style="margin-bottom:0.6rem">// Paso 3 — Evaluá la construcción con la cámara</div>
+    <p class="exportar-intro">
+      Poné la construcción sobre una <strong>hoja blanca</strong> (sirve el dorso de la guía), con buena luz y sin
+      otras cosas alrededor. Que entre <strong>entera</strong> en la foto, mirándola un poco desde arriba, como en el
+      dibujo. La foto se analiza <strong>en este dispositivo</strong>: no se sube a ningún lado.
+    </p>
+
+    <div class="dz-eval">
+      <div class="dz-eval__col">
+        <div class="dz-eval__titulo">El modelo terminado</div>
+        <div class="dz-ref" id="dzRef"></div>
+        <div class="ld-estado" id="dzEstadoRef"></div>
+      </div>
+      <div class="dz-eval__col">
+        <div class="dz-eval__titulo">La construcción del equipo</div>
+        <div class="dz-camara" id="dzCamara">
+          <video id="dzVideo" playsinline muted></video>
+          <img id="dzFoto" alt="Foto de la construcción" style="display:none">
+          <div class="dz-camara__vacio" id="dzCamaraVacio">Encendé la cámara o subí una foto</div>
+          <div class="dz-camara__marco" id="dzCamaraMarco" style="display:none"></div>
+        </div>
+        <div class="dz-botones">
+          <button class="btn btn--primary" id="dzBtnCamara" type="button">📷 Encender la cámara</button>
+          <button class="btn btn--primary" id="dzBtnFoto" type="button" style="display:none">⭕ Sacar la foto</button>
+          <button class="btn btn--ghost" id="dzBtnCambiar" type="button" style="display:none" title="Cambiar entre la cámara de adelante y la de atrás">🔄 Otra cámara</button>
+          <button class="btn btn--ghost" id="dzBtnOtra" type="button" style="display:none">↩ Sacar otra</button>
+          <button class="btn btn--ghost" id="dzBtnSubir" type="button">Subir una foto</button>
+          <input type="file" id="dzArchivo" accept="image/*" capture="environment" style="display:none">
+        </div>
+        <div class="alerta alerta--aviso" id="dzAvisoCamara" style="display:none;margin-top:0.8rem"></div>
+      </div>
+    </div>
+
+    <div class="dz-resultado" id="dzResultado" style="display:none"></div>
+
+    <div class="dz-registro">
+      <div class="campo" style="flex:1 1 14rem;max-width:22rem">
+        <label class="campo__etiqueta" for="dzEquipo">Equipo (opcional, para la tabla de resultados)</label>
+        <input class="campo__input" type="text" id="dzEquipo" placeholder="Ej: Los constructores">
+      </div>
+      <button class="btn btn--ghost" id="dzAnotar" type="button" disabled>＋ Anotar este resultado</button>
+    </div>
+    <div id="dzTabla"></div>
+  </div>
+</section>
+
+
+<!-- ====== PASO 4: IA ====== -->
+<section class="editor-section">
+  <div class="container">
+    <div class="section__eyebrow" style="margin-bottom:0.6rem">// Paso 4 (opcional) — Devolución con IA</div>
+    <p class="exportar-intro">
+      La comparación de la cámara mide parecido. Una <strong>IA con visión</strong> además entiende lo que ve: revisa
+      paso por paso qué está bien, qué falta, si las piezas están bien encastradas, y escribe una devolución para el
+      equipo. Primero sacá la foto en el paso 3.
+    </p>
+
+    <div class="dz-ia">
+      <div class="paso-card dz-ia__opcion">
+        <div class="dz-ia__titulo">A · Evaluación automática con Claude</div>
+        <p class="ia-catalogo__ayuda">
+          Necesita una <strong>clave de API de Anthropic</strong> (se crea en la Claude Console, platform.claude.com, y tiene costo por
+          uso: cada evaluación son unos pocos centavos de dólar). La clave y la foto viajan <strong>directo de este
+          navegador a la API de Anthropic</strong>; este sitio no las recibe ni las guarda en ningún servidor. Cuidá que en la foto salga solo la construcción, sin caras ni nombres.
+        </p>
+        <div class="campo-grid" style="margin-top:0.8rem">
+          <div class="campo">
+            <label class="campo__etiqueta" for="dzClave">Clave de API</label>
+            <input class="campo__input" type="password" id="dzClave" placeholder="sk-ant-..." autocomplete="off" spellcheck="false">
+          </div>
+          <div class="campo">
+            <label class="campo__etiqueta" for="dzModelo">Modelo</label>
+            <select class="campo__input" id="dzModelo"></select>
+          </div>
+        </div>
+        <label class="scratch-check" style="margin:0.6rem 0 1rem"><input type="checkbox" id="dzRecordar"> Recordar la clave en este navegador (no lo marques en una computadora compartida)</label>
+        <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:center">
+          <button class="btn btn--primary" id="dzEvaluarIA" type="button">✦ Evaluar la foto con IA</button>
+          <span class="ld-estado" id="dzEstadoIA"></span>
+        </div>
+        <div id="dzResultadoIA" style="margin-top:1rem"></div>
+      </div>
+
+      <div class="paso-card dz-ia__opcion">
+        <div class="dz-ia__titulo">B · Sin clave: con tu IA de siempre</div>
+        <p class="ia-catalogo__ayuda">
+          Descargá la <strong>imagen comparativa</strong> (el modelo al lado de la foto), abrí tu IA — la consigna se
+          copia sola —, pegá la consigna y adjuntá la imagen.
+        </p>
+        <div style="display:flex;gap:0.8rem;flex-wrap:wrap;margin:0.8rem 0">
+          <button class="btn btn--ghost" id="dzDescargarComparativa" type="button">⬇ Imagen comparativa</button>
+          <button class="btn btn--ghost" id="dzCopiarConsigna" type="button">Copiar la consigna</button>
+        </div>
+        <div class="ia-accesos" style="margin-bottom:1rem">
+          <span class="ia-accesos__label">Abrí tu IA aquí:</span>
+          <button class="ia-acceso ia-btn" data-ia-abrir="chatgpt">ChatGPT</button>
+          <button class="ia-acceso ia-btn" data-ia-abrir="claude">Claude</button>
+          <button class="ia-acceso ia-btn" data-ia-abrir="gemini">Gemini</button>
+        </div>
+        <details>
+          <summary class="ia-catalogo__ayuda" style="cursor:pointer">Ver la consigna</summary>
+          <div class="caja-prompt caja-prompt--visible" id="cajaPrompt" style="margin-top:0.6rem"></div>
+        </details>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ====== ÁREA DE IMPRESIÓN (solo visible al imprimir) ====== -->
+<div id="areaImpresion" class="dz-impresion" aria-hidden="true"></div>
+
+
+<!-- ====== FOOTER ====== -->
+<footer class="footer footer--compact">
+  <div class="footer__inner">
+    <div class="footer__left">
+      <span class="footer__logo font-display"><span class="accent">.</span></span>
+      <div class="footer__links">
+        <a href="index.html">Inicio</a>
+        <a href="editor.html?tipo=cuestionario">Editor</a>
+        <a href="scratch.html">Fichas Scratch · micro:bit</a>
+        <a href="informe-proyecto.html">Informe de proyecto</a>
+        <a href="lego.html">Ensamble con LEGO</a>
+        <a href="lego-desafios.html">Desafíos LEGO con cámara</a>
+        <a href="protocolos.html">Protocolos de práctico</a>
+        <a href="instrumentos.html">Banco de instrumentos</a>
+        <a href="papel3d.html">Diseño 3D con papel</a>
+        <a href="sello3d.html">Sello 3D desde una imagen</a>
+        <a href="galletitas.html">Moldes de galletitas</a>
+        <a href="moldes.html">Moldes para colar</a>
+        <a href="navidad.html">Adornos de Navidad</a>
+        <a href="escaneo3d.html">Escaneo 3D con Kinect</a>
+        <a href="arenero.html">Arenero de realidad aumentada</a>
+        <a href="ia3d.html">Pieza 3D con IA</a>
+        <a href="sombras.html">Sombras recortadas</a>
+        <a href="#" data-abrir-guia>Guía</a>
+        <a href="lego-calibrar.html" id="linkCalibrador" style="display:none" title="Banco de calibración de piezas (herramienta interna del administrador)">🔧 Calibrador</a>
+      </div>
+    </div>
+    <span class="footer__copy">Generador de Actividades. Hecho para docentes. Modelos dibujados con <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> (MIT) y la biblioteca de piezas <a href="https://www.ldraw.org" target="_blank" rel="noopener">LDraw</a> (CC-BY-2.0). LEGO® es una marca de LEGO Group, que no patrocina ni avala este sitio.</span>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="tema.js"></script>
+<script src="guia.js"></script>
+<script src="ia-panel.js"></script>
+<script src="templatemo-axis-script.js"></script>
+<script type="module" src="lego-desafios.js"></script>
+</body>
+</html>

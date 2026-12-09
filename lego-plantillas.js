@@ -4,6 +4,8 @@
 // calibradas — si algo se ve mal acá, se corrige en el editor 3D o el banco
 // de calibración, se exporta como texto y esa corrección vuelve al sistema.
 
+import { DESAFIOS_LEGO } from './lego-desafios-datos.js';
+
 export const PLANTILLAS_LEGO = [
   {
     id: 'carrito',
@@ -142,4 +144,12 @@ engranaje 8 gris oscuro en 8.5 2 nivel 6.25
 buje gris claro en 8.5 4 nivel 6.5
 notas: 40→8: ahora al revés, ¡el chico gira 5 veces por cada vuelta del grande! Multiplicaste la velocidad.`
   },
+  // Desafíos de 10 minutos (los mismos de lego-desafios.html, donde se evalúan
+  // con la cámara): acá se pueden retocar como cualquier otra guía.
+  ...DESAFIOS_LEGO.map(d => ({
+    id: 'desafio-' + d.id,
+    nombre: `${d.emoji} Desafío: ${d.nombre.toLowerCase()} (${d.minutos} min)`,
+    descripcion: d.objetivo + ' Se evalúa con la cámara en «Desafíos con cámara e IA».',
+    texto: d.texto,
+  })),
 ];

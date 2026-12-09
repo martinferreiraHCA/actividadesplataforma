@@ -281,6 +281,20 @@
   nuevasCards.push(cardLego);
   idx++;
 
+  // Ficha especial: desafíos LEGO evaluados con la cámara (página propia)
+  const cardDesafios = document.createElement('a');
+  cardDesafios.href = 'lego-desafios.html';
+  cardDesafios.className = 'actividad-card reveal';
+  cardDesafios.setAttribute('role', 'listitem');
+  cardDesafios.innerHTML = `
+    <div class="actividad-card__id">AC—${String(idx).padStart(2, '0')}</div>
+    <h3 class="actividad-card__nombre">Desafíos LEGO con cámara e IA</h3>
+    <p class="actividad-card__desc">Tres desafíos de 10 minutos (puente, grúa y avión) con la guía en una sola hoja A4. Al terminar, la cámara compara la construcción con el modelo y da un puntaje; una IA con visión puede escribir la devolución.</p>
+  `;
+  grid.appendChild(cardDesafios);
+  nuevasCards.push(cardDesafios);
+  idx++;
+
   // Ficha especial: diseño 3D con papel (página propia)
   const cardPapel = document.createElement('a');
   cardPapel.href = 'papel3d.html';
