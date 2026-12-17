@@ -177,7 +177,23 @@ async function desconectar() {
   $('btnDesconectar').style.display = 'none';
   $('btnDemo').style.display = '';
   mostrarEstado(null, 'Sin Kinect conectado', 'Abrí «conectar-kinect» en esta computadora: la página se conecta sola.');
+  if (estado.libre && estado.libre.activo) libreSemaforo('pausa', 'Se cortó la imagen del Kinect: el escaneo queda guardado y sigue solo cuando vuelva');
 }
+
+// ---- flujo sin cortes: vigilancia de la imagen, pantalla despierta y aviso antes de cerrar ----
+let bloqueoPantalla = null;
+async function pedirPantallaDespierta() {
+  try { if (navigator.wakeLock && !bloqueoPantalla) { bloqueoPantalla = await navigator.wakeLock.request('screen'); bloqueoPantalla.addEventListener('release', () => { bloqueoPantalla = null; }); } } catch (e) { /* no disponible */ }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && estado.libre && estado.libre.activo) pedirPantallaDespierta(); });
+window.addEventListener('beforeunload', (e) => { if (estado.libre && estado.libre.activo && estado.libre.integrados > 5) { e.preventDefault(); e.returnValue = ''; } });
+setInterval(() => {
+  const L = estado.libre;
+  if (!L || !L.activo || L.pausa || document.hidden) return;
+  const sinImagen = performance.now() - (estado.tUltimoCuadro || 0);
+  if (estado.fuente && sinImagen > 2500 && !L.avisoSinImagen) { L.avisoSinImagen = true; libreSemaforo('pausa', 'No llegan cuadros del Kinect: el escaneo espera y sigue solo (revisá el cable y la fuente)'); }
+  else if (sinImagen < 1000) L.avisoSinImagen = false;
+}, 1000);
 
 // Si Chrome bloquea el acceso a programas locales, se avisa cómo destrabarlo (o usar la página que abre el conector)
 async function avisarBloqueoLocal() {
@@ -331,6 +347,8 @@ function procesarCuadroPendiente() {
       $('estadoDetalle').textContent = `${fps.toFixed(0)} cuadros/s del sensor · ${fpsDib.toFixed(0)} en pantalla · ${est.cuadros || 0} recibidos · ${est.incompletos || 0} incompletos · ${est.perdidos || 0} con paquetes perdidos · ${est.errores || 0} errores de transferencia`;
     }
   }
+  estado.tUltimoCuadro = ahora;
+  if (estado.libreArmado && $('optModo').value === 'libre' && !(estado.libre && estado.libre.activo)) libreIniciar({ silencioso: true });
   if (estado.libre && estado.libre.activo) { alimentarLibre(mm); }
   else if (!estado.plano && ahora - ultimaMesaAuto > 1500) { ultimaMesaAuto = ahora; detectarMesa(true); }
   if (estado.capturando) {
@@ -362,8 +380,15 @@ function libreBotones() {
   $('btnLibreTerminar').disabled = !activo || !(L.integrados > 0);
 }
 
-async function libreIniciar() {
-  if (!estado.fuente || !estado.ultimoMm) { toast('Primero conectá el Kinect (o la demostración)'); return; }
+// «Empezar» nunca rebota: si todavía no hay imagen o el centro está muy cerca, el escaneo queda armado
+// y arranca solo en cuanto se pueda (lo reintenta cada cuadro).
+async function libreIniciar(opciones = {}) {
+  if (!estado.fuente || !estado.ultimoMm) {
+    estado.libreArmado = true;
+    libreSemaforo('aviso', 'Listo para empezar: arranca solo en cuanto llegue la imagen del Kinect');
+    if (!opciones.silencioso) toast('Queda armado: empieza solo cuando llegue la imagen del Kinect');
+    return;
+  }
   if (estado.libre && estado.libre.worker) estado.libre.worker.terminate();
   let distancia = +$('libDistancia').value;
   if (!distancia) {
@@ -372,8 +397,14 @@ async function libreIniciar() {
     for (let v = 200; v < 280; v += 4) for (let u = 280; u < 360; u += 4) { const d = z[v * W + u]; if (d > 0) vals.push(d); }
     vals.sort((a, b) => a - b);
     distancia = vals.length ? vals[vals.length >> 1] : 800;
-    if (distancia < 450) { toast('El centro de la imagen está muy cerca: alejate a 70–90 cm'); return; }
+    if (distancia < 450 || !vals.length) {
+      estado.libreArmado = true;
+      libreSemaforo('aviso', vals.length ? 'Muy cerca: alejate a 60–90 cm y empieza solo' : 'No veo nada en el centro: apuntá a la persona o al objeto y empieza solo');
+      return;
+    }
   }
+  estado.libreArmado = false;
+  const voxelPedido = opciones.voxel || +$('libVoxel').value || 5;
   const worker = new Worker('./escaneo3d-libre.js', { type: 'module' });
   estado.libre = { worker, activo: true, pausa: false, ocupado: false, segmentos: [], integrados: 0, perdidos: 0, cuadros: 0, distancia };
   worker.onmessage = (ev) => {
@@ -385,6 +416,7 @@ async function libreIniciar() {
       L.ocupado = false;
       L.integrados = m.integrados; L.perdidos = m.perdidos; L.cuadros = m.cuadros; L.segmentos = m.segmentos; L.reencontrados = m.reencontrados || 0;
       dibujarLibre(m);
+      if (!estado.fuente) { libreSemaforo('pausa', 'Se cortó la imagen del Kinect: el escaneo queda guardado y sigue solo cuando vuelva'); libreBotones(); return; }
       const c = m.calidad;
       const modoAnterior = L.modo; L.modo = m.modo;
       if (c.primero) libreSemaforo('ok', 'Primera vista tomada: empezá a moverte despacio');
@@ -403,19 +435,43 @@ async function libreIniciar() {
     }
     if (m.tipo === 'malla') { libreMostrarMalla(m); return; }
     if (m.tipo === 'progreso') { progreso(m.texto + '…'); return; }
-    if (m.tipo === 'error') { L.ocupado = false; toast('Error en el escaneo libre: ' + m.mensaje); libreSemaforo('perdido', m.mensaje); }
+    if (m.tipo === 'error') {
+      // un cuadro que falla no frena el escaneo: se descarta y se sigue con el próximo
+      L.ocupado = false; L.errores = (L.errores || 0) + 1;
+      console.warn('escaneo libre:', m.mensaje);
+      if (L.errores === 1 || L.errores % 30 === 0) libreSemaforo('aviso', 'Un cuadro dio error y se salteó (' + m.mensaje + '); el escaneo sigue');
+      if (L.esperandoMalla) { L.esperandoMalla = false; L.pausa = false; progreso('No se pudo armar el modelo (' + m.mensaje + '). El escaneo sigue: probá de nuevo con menos detalle en el refinado.'); libreBotones(); }
+    }
   };
-  worker.postMessage({ tipo: 'iniciar', opciones: { lado: +$('libLado').value || 500, voxel: +$('libVoxel').value || 5, distancia, esc: +$('libEsc').value === 2 ? 2 : 4, bilateral: $('libBilateral').checked } });
-  estado.libre.voxel = +$('libVoxel').value || 5;
+  // si el worker se cae (por ejemplo, sin memoria para el volumen), se vuelve a armar solo con menos detalle
+  worker.onerror = (ev) => {
+    const L = estado.libre;
+    if (!L || L.worker !== worker) return;
+    if (ev && ev.preventDefault) ev.preventDefault();
+    const teniaModelo = L.integrados > 0;
+    const nuevoVoxel = Math.min(10, Math.round(voxelPedido * 1.5 * 2) / 2);
+    worker.terminate(); estado.libre = null;
+    toast(teniaModelo ? 'El motor del escaneo se reinició: hay que volver a pasar por la pieza' : 'Poca memoria para ese detalle: sigo con vóxel de ' + nuevoVoxel + ' mm');
+    if (nuevoVoxel > voxelPedido) libreIniciar({ voxel: nuevoVoxel, silencioso: true }); else { estado.libreArmado = true; }
+  };
+  worker.postMessage({ tipo: 'iniciar', opciones: { lado: +$('libLado').value || 500, voxel: voxelPedido, distancia, esc: +$('libEsc').value === 2 ? 2 : 4, bilateral: $('libBilateral').checked } });
+  estado.libre.voxel = voxelPedido;
+  pedirPantallaDespierta();
   libreSemaforo('aviso', 'Preparando el volumen…');
   libreBotones();
-  toast('Escaneo libre en marcha: mové el Kinect despacio alrededor');
+  if (!opciones.silencioso) toast('Escaneo libre en marcha: mové el Kinect alrededor');
 }
 
 function alimentarLibre(mm) {
   const L = estado.libre;
-  if (!L || !L.activo || L.pausa || L.ocupado) return;
-  L.ocupado = true;
+  if (!L || !L.activo || L.pausa) return;
+  const ahora = performance.now();
+  if (L.ocupado) {
+    // si el worker no contesta hace rato (y no está armando el modelo), se libera para no trabar el flujo
+    if (!L.esperandoMalla && ahora - (L.tEnvio || ahora) > 12000) { L.ocupado = false; libreSemaforo('aviso', 'El motor tardó demasiado en un cuadro: sigo con el siguiente'); }
+    else return;
+  }
+  L.ocupado = true; L.tEnvio = ahora;
   const copia = Float32Array.from(mm);
   L.worker.postMessage({ tipo: 'cuadro', z: copia }, [copia.buffer]);
 }
@@ -462,8 +518,8 @@ function opcionesPosprocesado() {
 
 function libreTerminar() {
   const L = estado.libre; if (!L || !L.activo) return;
-  L.pausa = true;
-  libreSemaforo('pausa', 'Armando el modelo…');
+  L.pausa = true; L.esperandoMalla = true;
+  libreSemaforo('pausa', 'Armando el modelo… después podés seguir escaneando y volver a generarlo');
   progreso('Extrayendo la superficie del escaneo libre…');
   $('seccionModelo').style.display = '';
   L.worker.postMessage({ tipo: 'malla', opciones: opcionesMallaLibre() });
@@ -557,6 +613,7 @@ $('bustoFondo').addEventListener('input', () => { $('valBustoFondo').textContent
 
 function libreMostrarMalla(m) {
   const L = estado.libre;
+  L.esperandoMalla = false; L.ocupado = false;
   const malla = { pos: m.pos, idx: m.idx };
   if (!malla.idx.length) { progreso('No se formó ninguna superficie: el volumen quedó vacío. Empezá de nuevo apuntando a la cabeza a 70–90 cm.'); L.pausa = false; libreBotones(); return; }
   estado.malla = malla;
