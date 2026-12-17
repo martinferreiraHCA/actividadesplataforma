@@ -174,11 +174,11 @@
     <div class="kin-presets" id="presets" role="radiogroup" aria-label="Qué vas a escanear">
       <label class="kin-preset"><input type="radio" name="preset" value="ultra"><span class="kin-preset__icono">💎</span><span class="kin-preset__nombre">Ultra fino</span><span class="kin-preset__desc">Máxima precisión · 30 cm · 1,5 mm · malla optimizada</span></label>
       <label class="kin-preset"><input type="radio" name="preset" value="cara"><span class="kin-preset__icono">🙂</span><span class="kin-preset__nombre">Cara y gestos</span><span class="kin-preset__desc">Máximo detalle · 30 cm · 2 mm · a 55–65 cm</span></label>
-      <label class="kin-preset"><input type="radio" name="preset" value="cabeza"><span class="kin-preset__icono">🗿</span><span class="kin-preset__nombre">Cabeza o busto</span><span class="kin-preset__desc">A mano alrededor de la persona · 40 cm · 3 mm</span></label>
+      <label class="kin-preset"><input type="radio" name="preset" value="cabeza" checked><span class="kin-preset__icono">🗿</span><span class="kin-preset__nombre">Cabeza o busto</span><span class="kin-preset__desc">A mano alrededor de la persona · 40 cm · 3 mm</span></label>
       <label class="kin-preset"><input type="radio" name="preset" value="cuerpo"><span class="kin-preset__icono">🧍</span><span class="kin-preset__nombre">Medio cuerpo</span><span class="kin-preset__desc">A mano · 80 cm · 6 mm</span></label>
       <label class="kin-preset"><input type="radio" name="preset" value="grande"><span class="kin-preset__icono">🏺</span><span class="kin-preset__nombre">Objeto grande a mano</span><span class="kin-preset__desc">Silla, escultura, maqueta · 1 m · 8 mm</span></label>
       <label class="kin-preset"><input type="radio" name="preset" value="chica"><span class="kin-preset__icono">🧸</span><span class="kin-preset__nombre">Pieza chica en base giratoria</span><span class="kin-preset__desc">5 a 15 cm · cada 30° · 2 mm · 20 cuadros</span></label>
-      <label class="kin-preset"><input type="radio" name="preset" value="mediana" checked><span class="kin-preset__icono">📦</span><span class="kin-preset__nombre">Pieza mediana en base giratoria</span><span class="kin-preset__desc">15 a 40 cm · cada 45° · 3 mm</span></label>
+      <label class="kin-preset"><input type="radio" name="preset" value="mediana"><span class="kin-preset__icono">📦</span><span class="kin-preset__nombre">Pieza mediana en base giratoria</span><span class="kin-preset__desc">15 a 40 cm · cada 45° · 3 mm</span></label>
       <label class="kin-preset"><input type="radio" name="preset" value="relieve"><span class="kin-preset__icono">🪙</span><span class="kin-preset__nombre">Relieve o placa</span><span class="kin-preset__desc">Una toma desde arriba · 2 mm</span></label>
       <label class="kin-preset"><input type="radio" name="preset" value="personalizado"><span class="kin-preset__icono">⚙️</span><span class="kin-preset__nombre">Personalizado</span><span class="kin-preset__desc">Dejá los ajustes como están</span></label>
     </div>
@@ -220,7 +220,7 @@
         </div>
 
         <div class="kin-hud-opciones" id="hudOpciones" style="display:none">
-          <label class="scratch-check"><input type="checkbox" id="hudVolumen" checked> Volumen</label>
+          <label class="scratch-check"><input type="checkbox" id="hudVolumen"> Caja del volumen</label>
           <label class="scratch-check"><input type="checkbox" id="hudGuia" checked> Guía de cabeza</label>
           <label class="scratch-check"><input type="checkbox" id="hudEscala" checked> Escala 10 cm</label>
           <span class="kin-nota" style="margin:0">La distancia al centro se lee en la mira; verde = rango ideal para el detalle elegido.</span>
@@ -304,10 +304,11 @@
           <div class="kin-fila">
             <label for="optModo">Modo</label>
             <select class="campo__input" id="optModo" style="max-width:100%">
-              <option value="volumen" selected>Girando la pieza sobre una base (varias tomas)</option>
+              <option value="libre" selected>A mano alzada: mover el Kinect alrededor</option>
+              <option value="volumen">Girando la pieza sobre una base (varias tomas)</option>
               <option value="relieve">Relieve: una toma desde arriba</option>
-              <option value="libre">A mano alzada: mover el Kinect alrededor</option>
             </select>
+            <label class="scratch-check" title="Dibuja sobre la imagen la caja de trabajo, el círculo del plato y el eje de giro (sólo para la base giratoria y el relieve)"><input type="checkbox" id="optGuiasBase"> Mostrar las guías de la base giratoria</label>
           </div>
           <div class="kin-fila" id="opcionesVolumen">
             <label for="optPaso">Paso de giro</label>

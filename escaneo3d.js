@@ -746,7 +746,8 @@ function dibujarVista() {
   ctxVista.putImageData(imagenVista, 0, 0);
   if (modoLibre) {
     dibujarHudLibre(z, W, H, libreActivo);
-  } else if (estado.marco) {
+  } else if (estado.marco) { if ($('optGuiasBase').checked) {
+    // guías de la base giratoria (caja, círculo del plato y eje): sólo si se piden
     const p = N.proyectarCaja(estado.marco, caja);
     ctxVista.lineWidth = 2;
     ctxVista.strokeStyle = 'rgba(255,255,255,0.9)';
@@ -767,7 +768,7 @@ function dibujarVista() {
       ctxVista.fillStyle = '#ffdd55';
       ctxVista.beginPath(); ctxVista.arc(p.eje[0][0], p.eje[0][1], 5, 0, Math.PI * 2); ctxVista.fill();
     }
-  } else {
+  } } else {
     ctxVista.fillStyle = 'rgba(0,0,0,0.55)';
     ctxVista.fillRect(0, H - 34, W, 34);
     ctxVista.fillStyle = '#fff';
@@ -1108,7 +1109,8 @@ function dibujarCapturas() {
   });
 }
 dibujarCapturas();
-aplicarPreset('mediana');
+aplicarPreset('cabeza');
+$('optGuiasBase').addEventListener('change', () => dibujarVista());
 
 $('btnBorrarTomas').addEventListener('click', () => {
   if (!estado.tomas.length) return;
