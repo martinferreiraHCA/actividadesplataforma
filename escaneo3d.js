@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { OrbitControls } from './lego/vendor/OrbitControls.js';
 import * as N from './escaneo3d-nucleo.js';
 import { KinectV1, estadoWebUSB, sistemaOperativo, explicarError, GUIAS, MODELOS } from './kinect-usb.js';
-import { PuenteKinect, hayPuente, vigilarPuente } from './kinect-puente-cliente.js';
+import { PuenteKinect, hayPuente, vigilarPuente, permisoRedLocal } from './kinect-puente-cliente.js';
 
 const $ = id => document.getElementById(id);
 
@@ -179,9 +179,18 @@ async function desconectar() {
   mostrarEstado(null, 'Sin Kinect conectado', 'Abrí «conectar-kinect» en esta computadora: la página se conecta sola.');
 }
 
+// Si Chrome bloquea el acceso a programas locales, se avisa cómo destrabarlo (o usar la página que abre el conector)
+async function avisarBloqueoLocal() {
+  const perm = await permisoRedLocal();
+  if (perm !== 'denied') return false;
+  mostrarEstado('error', 'Chrome está bloqueando la conexión con el conector', 'Usá la página que abre el conector (http://127.0.0.1:9875/escaneo3d.html), que no necesita permiso. O destrabá esta: clic en el ícono a la izquierda de la dirección → Configuración del sitio → «Acceso a la red local / apps en este dispositivo» → Permitir, y recargá.');
+  return true;
+}
+permisoRedLocal().then(p => { if (p === 'denied') avisarBloqueoLocal(); else if (p === 'prompt' && !estado.fuente) $('estadoDetalle').textContent += ' Si Chrome pregunta si esta página puede conectarse a apps de este dispositivo, apretá «Permitir».'; });
 $('btnConectar').addEventListener('click', async () => {
   estado.sinAuto = false;
   if (await hayPuente()) { await conectarPuente(false); return; }
+  if (await avisarBloqueoLocal()) return;
   if (sistemaOperativo() === 'windows') {
     mostrarEstado(null, 'Falta abrir el conector del Kinect', 'En Windows el Kinect se conecta con un programita. Descargá «conectar-kinect.bat» (abajo), hacele doble clic y esta página se conecta sola.');
     $('guiaPuente').open = true; $('guiaPuente').scrollIntoView({ behavior: 'smooth', block: 'nearest' });

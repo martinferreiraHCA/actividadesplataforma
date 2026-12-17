@@ -1,5 +1,5 @@
-# Instala el driver WinUSB para la cámara del Kinect v1 (lo mismo que hace Zadig), sin pasos manuales.
-# Lo llama conectar-kinect.bat. Con -Verificar sólo informa: 0 = listo, 2 = falta el driver, 3 = no hay Kinect.
+# Instala el driver WinUSB para la camara del Kinect v1 (lo mismo que hace Zadig), sin pasos manuales.
+# Lo llama conectar-kinect.bat. Con -Verificar solo informa: 0 = listo, 2 = falta el driver, 3 = no hay Kinect.
 param([switch]$Verificar)
 $ErrorActionPreference = 'Stop'
 $ids = @('USB\VID_045E&PID_02AE', 'USB\VID_045E&PID_02BF')
@@ -61,7 +61,7 @@ Needs   = WINUSB.NT.Services
 AddReg = Interfaz
 
 [Interfaz]
-HKR,,DeviceInterfaceGUIDs,0x10000,"{A5DCBF10-6530-11D2-901F-00C04FB951ED}"
+HKR,,DeviceInterfaceGUIDs,0x10000,"{7C0D2A1E-3B5F-4E8A-9D61-2F4B8A6C1E35}"
 
 [Strings]
 Proveedor = "Generador de Actividades"

@@ -3,3 +3,6 @@ package.json
 package-lock.json
 test-*.mjs
 .claude/
+kinect-pagina/
+kinect-conector.log
+*.nuevo

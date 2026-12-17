@@ -71,3 +71,15 @@ export function vigilarPuente({ libre, conectar, cada = 2500 }) {
   tic();
   return () => clearInterval(id);
 }
+
+// Chrome puede bloquear que una página de internet hable con programas de esta computadora («acceso a la
+// red local»). Devuelve 'granted', 'denied', 'prompt' o 'desconocido'. Abriendo la página desde el conector
+// (http://127.0.0.1) no hace falta ningún permiso.
+export async function permisoRedLocal() {
+  if (['127.0.0.1', 'localhost', ''].includes(location.hostname)) return 'granted';
+  if (!navigator.permissions) return 'desconocido';
+  for (const name of ['loopback-network', 'local-network-access', 'local-network']) {
+    try { const r = await navigator.permissions.query({ name }); return r.state; } catch (e) { /* ese nombre no existe en este navegador */ }
+  }
+  return 'desconocido';
+}

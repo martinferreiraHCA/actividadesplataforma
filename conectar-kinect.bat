@@ -1,65 +1,98 @@
 @echo off
-chcp 65001 >nul
-title Kinect - puente local
-setlocal
+setlocal EnableExtensions
+title Kinect - conector
 cd /d "%~dp0"
-set "PAGINA=https://martinferreirahca.github.io/actividadesplataforma/escaneo3d.html"
-set "PUENTE=https://martinferreirahca.github.io/actividadesplataforma/kinect-puente.py"
+set "BASE=https://martinferreirahca.github.io/actividadesplataforma"
+set "LOG=%~dp0kinect-conector.log"
+echo ==== conector %date% %time% ==== > "%LOG%"
 echo.
 echo  === Conectar el Kinect a la pagina ===
+echo  (si algo falla, el detalle queda en kinect-conector.log, en esta carpeta)
 echo.
 
-rem --- 1. Python ---
+rem --- 1. Python (se descarta el falso "python" de la Tienda de Windows) ---
 set "PY="
-where py >nul 2>nul && set "PY=py -3"
-if not defined PY ( where python >nul 2>nul && set "PY=python" )
+call :probar "py -3"
+call :probar "python"
+call :probar "python3"
+for %%V in (313 312 311 310 39 38) do call :probar_ruta "%LocalAppData%\Programs\Python\Python%%V\python.exe"
+for %%V in (313 312 311 310) do call :probar_ruta "%ProgramFiles%\Python%%V\python.exe"
+if not defined PY call :instalar_python
 if not defined PY (
-  echo  No encuentro Python. Intento instalarlo con winget...
-  winget install -e --id Python.Python.3.12 --accept-package-agreements --accept-source-agreements
-  where py >nul 2>nul && set "PY=py -3"
-)
-if not defined PY (
-  echo.
-  echo  No pude instalar Python solo. Se abre la pagina de descarga:
-  echo  instalalo tildando "Add python.exe to PATH" y volve a hacer doble clic aca.
+  echo  No pude conseguir Python. Se abre la pagina de descarga: instalalo
+  echo  tildando "Add python.exe to PATH" y volve a hacer doble clic aca.
+  echo sin python >> "%LOG%"
   start "" "https://www.python.org/downloads/"
   pause
   exit /b 1
 )
+echo  Python: listo.
+echo python: %PY% >> "%LOG%"
 
-rem --- 2. El puente (se descarga si no esta al lado de este archivo) ---
+rem --- 2. Ultima version del puente y del instalador del driver (siempre se actualizan) ---
+call :bajar kinect-puente.py
+call :bajar kinect-driver.ps1
 if not exist "kinect-puente.py" (
-  echo  Descargando el puente...
-  curl -L -s -o "kinect-puente.py" "%PUENTE%"
-  if not exist "kinect-puente.py" powershell -NoProfile -Command "Invoke-WebRequest -Uri '%PUENTE%' -OutFile 'kinect-puente.py'"
-)
-if not exist "kinect-puente.py" (
-  echo  No pude descargar kinect-puente.py. Bajalo de la pagina y guardalo en esta misma carpeta.
+  echo  No pude descargar el puente. Revisa la conexion a internet y volve a intentar.
   pause
   exit /b 1
 )
 
 rem --- 3. Driver del Kinect (WinUSB): se instala solo la primera vez ---
-set "DRV=https://martinferreirahca.github.io/actividadesplataforma/kinect-driver.ps1"
-if not exist "kinect-driver.ps1" curl -L -s -o "kinect-driver.ps1" "%DRV%"
 if exist "kinect-driver.ps1" (
   powershell -NoProfile -ExecutionPolicy Bypass -File "kinect-driver.ps1"
-  if errorlevel 4 (
-    echo.
-    echo  El driver no se pudo instalar solo. Plan B, una sola vez:
-    echo   1. Se abre la pagina de Zadig: descargalo y abrilo.
-    echo   2. Menu Options - List All Devices. Elegi "Xbox NUI Camera".
-    echo   3. Elegi el driver WinUSB y apreta Replace Driver.
-    echo  Despues volve a hacer doble clic en este archivo.
-    start "" "https://zadig.akeo.ie/"
-    pause
-  )
+  if errorlevel 4 call :plan_zadig
 )
 
-rem --- 4. Arrancar (instala solo las librerias que falten y abre la pagina) ---
-echo  Enchufa el Kinect con su fuente de 12 V. Deja esta ventana abierta mientras escaneas.
+rem --- 4. Arrancar: instala lo que falte, abre la pagina y busca el Kinect ---
+echo  Deja esta ventana abierta mientras escaneas. La pagina se abre sola.
 echo.
-%PY% "kinect-puente.py" --abrir "%PAGINA%" %*
+%PY% -u "kinect-puente.py" %*
 echo.
-echo  El puente se cerro. Si fue un error, lee el mensaje de arriba.
+echo  El conector se cerro. Si fue un error, mandame el archivo kinect-conector.log
 pause
+exit /b 0
+
+:probar
+if defined PY exit /b 0
+%~1 -c "import sys;sys.exit(0 if sys.version_info[:2]>=(3,8) else 1)" >nul 2>nul
+if not errorlevel 1 set "PY=%~1"
+exit /b 0
+
+:probar_ruta
+if defined PY exit /b 0
+if not exist "%~1" exit /b 0
+"%~1" -c "import sys;sys.exit(0 if sys.version_info[:2]>=(3,8) else 1)" >nul 2>nul
+if not errorlevel 1 set PY="%~1"
+exit /b 0
+
+:instalar_python
+echo  No encuentro Python: lo descargo e instalo (1 o 2 minutos, una sola vez)...
+set "INST=%TEMP%\python-kinect-setup.exe"
+curl -L -s -o "%INST%" "https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe" 2>> "%LOG%"
+if not exist "%INST%" powershell -NoProfile -Command "Invoke-WebRequest -UseBasicParsing -Uri 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe' -OutFile '%INST%'" 2>> "%LOG%"
+if exist "%INST%" "%INST%" /quiet InstallAllUsers=0 PrependPath=1 Include_launcher=1 Include_test=0
+call :probar_ruta "%LocalAppData%\Programs\Python\Python312\python.exe"
+call :probar "py -3"
+exit /b 0
+
+:bajar
+curl -L -s -f -o "%~1.nuevo" "%BASE%/%~1" 2>> "%LOG%"
+if not exist "%~1.nuevo" powershell -NoProfile -Command "try { Invoke-WebRequest -UseBasicParsing -Uri '%BASE%/%~1' -OutFile '%~1.nuevo' } catch {}" 2>> "%LOG%"
+for %%F in ("%~1.nuevo") do if exist "%%~F" if %%~zF GTR 500 move /y "%%~F" "%~1" >nul
+if exist "%~1.nuevo" del "%~1.nuevo" >nul 2>nul
+if exist "%~1" (echo descarga %~1: ok >> "%LOG%") else (echo descarga %~1: FALLO >> "%LOG%")
+exit /b 0
+
+:plan_zadig
+echo.
+echo  El driver no se pudo instalar solo. Plan B (una sola vez): se descarga y abre Zadig.
+echo   1. Menu Options, tilda "List All Devices".
+echo   2. En la lista elegi "Xbox NUI Camera".
+echo   3. A la derecha de la flecha elegi "WinUSB" y apreta "Replace Driver".
+echo  Cuando termine, cerra Zadig y apreta una tecla aca.
+echo driver: plan zadig >> "%LOG%"
+curl -L -s -o "%TEMP%\zadig.exe" "https://github.com/pbatard/libwdi/releases/download/v1.5.1/zadig-2.9.exe" 2>> "%LOG%"
+if exist "%TEMP%\zadig.exe" (start "" "%TEMP%\zadig.exe") else (start "" "https://zadig.akeo.ie/")
+pause
+exit /b 0

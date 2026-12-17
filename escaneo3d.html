@@ -134,10 +134,10 @@
           <li><strong>Descargá el conector</strong> y guardalo en una carpeta (por ejemplo Documentos):
             <a class="btn btn--primary" href="conectar-kinect.bat" download style="margin:0.3rem 0.4rem 0.3rem 0">⬇ Windows: conectar-kinect.bat</a>
             <a class="btn" href="conectar-kinect.sh" download style="margin:0.3rem 0">⬇ Linux / macOS: conectar-kinect.sh</a></li>
-          <li><strong>Doble clic</strong> en el archivo (en Linux/macOS: <code>sh conectar-kinect.sh</code>). Instala solo lo que falte, baja el puente y abre esta página. Dejá esa ventana abierta.</li>
+          <li><strong>Doble clic</strong> en el archivo (en Linux/macOS: <code>sh conectar-kinect.sh</code>). Consigue Python si falta, baja siempre la última versión del puente, instala el driver y abre esta misma página desde tu computadora (<code>http://127.0.0.1:9875</code>), que es la forma que nunca se bloquea. Dejá esa ventana abierta.</li>
           <li><strong>Enchufá el Kinect</strong> con su fuente de 12 V, antes o después. Esta página <strong>se conecta sola</strong>: no hay que apretar nada, y si se desenchufa o se cierra el programa, se reconecta sola al volver.</li>
         </ol>
-        <p class="kin-nota"><strong>La primera vez en Windows</strong> el conector instala solo el driver del Kinect (WinUSB): Windows pide permiso de administrador una vez, aceptalo. Si no lo logra, te abre Zadig con los tres pasos. Mientras falte algo, acá arriba vas a ver «Puente conectado: buscando el Kinect…» con el motivo. Si Windows no tiene Python, el conector intenta instalarlo; si no puede, abre la página de descarga (tildá <em>Add python.exe to PATH</em>). Para probar sin Kinect: <code>conectar-kinect.bat --demo</code>.</p>
+        <p class="kin-nota"><strong>La primera vez en Windows</strong> el conector instala solo el driver del Kinect (WinUSB): Windows pide permiso de administrador una vez, aceptalo. Si no lo logra, te abre Zadig con los tres pasos. Mientras falte algo, acá arriba vas a ver «Puente conectado: buscando el Kinect…» con el motivo. Si Windows no tiene Python, el conector intenta instalarlo; si no puede, abre la página de descarga (tildá <em>Add python.exe to PATH</em>). Para probar sin Kinect: <code>conectar-kinect.bat --demo</code>. Si algo falla, en la misma carpeta queda <code>kinect-conector.log</code> con el detalle.</p>
       </div>
     </details>
     <div class="kin-bloque" id="zonaDiagnostico" style="display:none;margin-bottom:1rem">
