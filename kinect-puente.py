@@ -38,6 +38,37 @@ import struct
 import sys
 import threading
 import time
+import os
+
+VERSION = "3"
+SITIO = "https://martinferreirahca.github.io/actividadesplataforma/"
+AQUI = os.path.dirname(os.path.abspath(__file__))
+
+
+class _Registro:
+    """Copia todo lo que se imprime a kinect-conector.log, para poder pedir ayuda."""
+    def __init__(self, flujo):
+        self.flujo = flujo
+        try:
+            self.archivo = open(os.path.join(AQUI, "kinect-conector.log"), "a", encoding="utf-8")
+        except Exception:
+            self.archivo = None
+    def write(self, t):
+        try:
+            self.flujo.write(t)
+        except Exception:
+            pass
+        if self.archivo:
+            try:
+                self.archivo.write(t); self.archivo.flush()
+            except Exception:
+                pass
+    def flush(self):
+        try:
+            self.flujo.flush()
+        except Exception:
+            pass
+
 
 ANCHO, ALTO = 640, 480
 BYTES_CUADRO = ANCHO * ALTO * 11 // 8  # 422400
@@ -473,30 +504,101 @@ def asegurar_librerias(demo):
     sys.exit(1)
 
 
+def servir_pagina(puerto_web):
+    """Sirve la página desde esta computadora (http://127.0.0.1:puerto): así el navegador no bloquea la
+    conexión con el puente. Los archivos se toman de esta carpeta si están, y si no del sitio publicado
+    (con copia local para poder trabajar sin internet)."""
+    import http.server
+    import mimetypes
+    import urllib.request
+    cache = os.path.join(AQUI, "kinect-pagina")
+    tipos = {".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".html": "text/html; charset=utf-8",
+             ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".py": "text/plain; charset=utf-8"}
+
+    class Manejador(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            ruta = self.path.split("?")[0].split("#")[0].lstrip("/") or "escaneo3d.html"
+            partes = [x for x in ruta.split("/") if x not in ("", ".", "..")]
+            ruta = "/".join(partes)
+            datos = None
+            local = os.path.join(AQUI, *partes)
+            en_cache = os.path.join(cache, *partes)
+            if os.path.isfile(local) and os.path.isfile(os.path.join(AQUI, "escaneo3d.html")):
+                datos = open(local, "rb").read()   # carpeta con el sitio completo (copia del repositorio)
+            else:
+                try:
+                    with urllib.request.urlopen(SITIO + ruta, timeout=8) as r:
+                        datos = r.read()
+                    os.makedirs(os.path.dirname(en_cache), exist_ok=True)
+                    with open(en_cache, "wb") as f:
+                        f.write(datos)
+                except Exception:
+                    if os.path.isfile(en_cache):
+                        datos = open(en_cache, "rb").read()
+            if datos is None:
+                self.send_response(404); self.end_headers(); return
+            ext = os.path.splitext(ruta)[1].lower()
+            self.send_response(200)
+            self.send_header("Content-Type", tipos.get(ext) or mimetypes.guess_type(ruta)[0] or "application/octet-stream")
+            self.send_header("Content-Length", str(len(datos)))
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            try:
+                self.wfile.write(datos)
+            except Exception:
+                pass
+
+    try:
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", puerto_web), Manejador)
+    except OSError:
+        return False
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return True
+
+
 def main():
+    sys.stdout = _Registro(sys.stdout)
+    sys.stderr = _Registro(sys.stderr)
     ap = argparse.ArgumentParser(description="Puente local Kinect v1 → navegador")
     ap.add_argument("--puerto", type=int, default=9876)
+    ap.add_argument("--puerto-web", type=int, default=9875)
     ap.add_argument("--fps", type=int, default=15)
     ap.add_argument("--demo", action="store_true")
     ap.add_argument("--detalle", action="store_true")
-    ap.add_argument("--abrir", metavar="URL", help="abre esa página en el navegador al arrancar")
-    a = ap.parse_args()
+    ap.add_argument("--abrir", metavar="URL", help="abre esa página en vez de la copia local")
+    ap.add_argument("--sin-pagina", action="store_true", help="no abre el navegador")
+    a, sobrantes = ap.parse_known_args()   # opciones desconocidas (de un lanzador más nuevo o más viejo) no frenan
+    print("=== Puente del Kinect, versión %s · Python %s · %s ===" % (VERSION, sys.version.split()[0], sys.platform))
+    if sobrantes:
+        print("(opciones ignoradas: %s)" % " ".join(sobrantes))
     asegurar_librerias(a.demo)
     gestor = Gestor(demo=a.demo, detalle=a.detalle)
     gestor.iniciar()
-    if a.abrir:
+    if not a.sin_pagina:
+        url = a.abrir
+        if not url or "github.io" in url:
+            url = "http://127.0.0.1:%d/escaneo3d.html" % a.puerto_web if servir_pagina(a.puerto_web) else (a.abrir or SITIO + "escaneo3d.html")
+        print("Abriendo la página: %s" % url)
         try:
             import webbrowser
-            webbrowser.open(a.abrir)
+            webbrowser.open(url)
         except Exception:
-            pass
+            print("No pude abrir el navegador: abrí esa dirección a mano en Chrome o Edge.")
     try:
         asyncio.run(servir(gestor, a.puerto, a.fps, a.detalle))
     except KeyboardInterrupt:
         pass
     except OSError as e:
-        print("ERROR: no pude abrir el puerto %d (%s). ¿Ya hay otro puente corriendo? Cerrá la otra ventana." % (a.puerto, e))
+        print("ERROR: no pude abrir el puerto %d (%s). Ya hay otro conector abierto: usá esa ventana, o cerrala y volvé a abrir este." % (a.puerto, e))
         sys.exit(3)
+    except Exception as e:
+        import traceback
+        print("ERROR inesperado: %s" % e)
+        traceback.print_exc()
+        sys.exit(4)
     finally:
         gestor.cerrar()
         print("Puente cerrado.")
