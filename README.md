@@ -336,6 +336,10 @@ purgado listo para la impresora 3D.
   por tres puntos (radio, diámetro, circunferencia: agujeros y curvaturas), perímetro del contorno horizontal a
   la altura del clic (corte de la malla con un plano, encadenado en lazos: contorno de una cabeza), planitud
   local (plano por mínimos cuadrados en 15 mm: desvío RMS e inclinación); área y volumen en las estadísticas.
+- **Conexión fácil**: `conectar-kinect.bat` (Windows) y `conectar-kinect.sh` (Linux/macOS) consiguen Python si
+  falta, bajan `kinect-puente.py`, instalan solas `libusb` y `websockets`, abren la página y arrancan el puente.
+  El puente busca el Kinect hasta que aparece y lo reabre si se desenchufa o se corta el flujo, avisando el
+  estado a la página; la página detecta el puente cada 2,5 s y se conecta y reconecta sola (`vigilarPuente`).
 - **Asistente guiado**: chequeo en vivo de la escena (inclinación, mesa, distancia, tamaño, encaje en la
   caja, centrado, huecos) con el consejo para cada problema; rosa de ángulos con el plan de tomas y la
   instrucción de a qué marca girar; puntaje y consejo por toma con repetición individual; e informe del

@@ -8,20 +8,23 @@ instala Zadig en Windows; en Linux y macOS no hace falta driver) y le manda los 
 a la página del navegador por un WebSocket en localhost. Sirve cuando el navegador no
 puede hacer las transferencias isócronas por su cuenta (Chrome en Windows).
 
-Instalación (una sola vez):
-    1. Python 3.8 o más nuevo, de python.org (en Windows, tildá «Add python.exe to PATH»).
-    2. En una terminal:   pip install libusb websockets
-Uso:
+Lo más fácil: doble clic en «conectar-kinect.bat» (Windows) o «conectar-kinect.sh» (Linux/macOS),
+que instala lo que falte y arranca este programa.
+
+A mano:
     python kinect-puente.py
-    (con el Kinect enchufado a su fuente de 12 V; dejá la ventana abierta y en la página
-     apretá «Conectar por el puente local»).
+    (necesita Python 3.8 o más nuevo; las librerías libusb y websockets se instalan solas la
+     primera vez). Dejá la ventana abierta: la página detecta el puente y se conecta sola. El
+     Kinect se puede enchufar antes o después: el puente lo busca, y si se desenchufa lo reconecta.
 Opciones:
     --puerto 9876   puerto del WebSocket (el de la página)
     --fps 15        cuadros por segundo que se mandan al navegador
     --demo          sin Kinect: manda un cuadro sintético, para probar la conexión
     --detalle       muestra estadísticas del flujo USB cada segundo
+    --abrir URL     abre esa página en el navegador al arrancar
 
-Protocolo con la página: al conectarse se manda un texto JSON con el estado; después,
+Protocolo con la página: al conectarse y cada vez que cambia se manda un texto JSON con el estado
+(estado: «buscando» o «transmitiendo», mensaje, modelo); después,
 cada cuadro es un mensaje binario de 422400 bytes (640×480 píxeles de 11 bits
 empaquetados, tal como salen del sensor). La página los desempaqueta.
 """
@@ -313,42 +316,161 @@ class Demo:
 # Servidor WebSocket
 # ------------------------------------------------------------
 
-async def servir(fuente, puerto, fps, detalle):
+class Gestor:
+    """Mantiene el Kinect abierto solo: lo busca hasta que aparece, y si se desenchufa o el flujo se
+    corta lo vuelve a abrir. La página se entera por los mensajes de estado."""
+
+    def __init__(self, demo=False, detalle=False):
+        self.demo = demo
+        self.detalle = detalle
+        self.fuente = None
+        self.estado = "buscando"
+        self.mensaje = "Buscando el Kinect…"
+        self.version = 0          # cambia cada vez que cambia el estado (para avisar a la página)
+        self.vivo = True
+        self._hilo = threading.Thread(target=self._bucle, daemon=True)
+
+    def iniciar(self):
+        self._hilo.start()
+
+    def _poner(self, estado, mensaje):
+        if estado != self.estado or mensaje != self.mensaje:
+            self.estado, self.mensaje = estado, mensaje
+            self.version += 1
+            print("[%s] %s" % (estado, mensaje))
+
+    def _abrir(self):
+        if self.demo:
+            f = Demo()
+            f.abrir()
+            f.iniciar()
+            return f
+        f = Kinect(detalle=self.detalle)
+        try:
+            f.abrir()
+            f.iniciar()
+        except Exception:
+            try:
+                f.cerrar()
+            except Exception:
+                pass
+            raise
+        return f
+
+    def _bucle(self):
+        ultimo_n, t_ultimo = -1, time.time()
+        while self.vivo:
+            if self.fuente is None:
+                try:
+                    f = self._abrir()
+                    self.fuente = f
+                    ultimo_n, t_ultimo = -1, time.time()
+                    self._poner("transmitiendo", "Kinect conectado: %s" % (f.modelo or "Kinect"))
+                except ErrorKinect as e:
+                    self._poner("buscando", str(e))
+                    time.sleep(2)
+                except Exception as e:  # libusb sin driver, permisos, etc.
+                    self._poner("buscando", "no pude abrir el Kinect (%s)" % e)
+                    time.sleep(2)
+                continue
+            # vigilancia: si dejan de llegar cuadros, se reabre
+            f = self.fuente
+            if f.n_cuadro != ultimo_n:
+                ultimo_n, t_ultimo = f.n_cuadro, time.time()
+            elif not self.demo and time.time() - t_ultimo > 5:
+                self._poner("buscando", "se cortó el flujo del Kinect (¿se desenchufó?): reconectando…")
+                self.fuente = None
+                try:
+                    f.cerrar()
+                except Exception:
+                    pass
+                time.sleep(1)
+                continue
+            time.sleep(0.5)
+
+    def cerrar(self):
+        self.vivo = False
+        f, self.fuente = self.fuente, None
+        if f:
+            try:
+                f.cerrar()
+            except Exception:
+                pass
+
+
+async def servir(gestor, puerto, fps, detalle):
     import websockets  # pip install websockets
     clientes = set()
+
+    def estado_json():
+        f = gestor.fuente
+        return json.dumps({"tipo": "estado", "estado": gestor.estado, "mensaje": gestor.mensaje,
+                           "modelo": f.modelo if f else None, "ancho": ANCHO, "alto": ALTO, "formato": "11bits"})
 
     async def cliente(ws):
         clientes.add(ws)
         try:
-            await ws.send(json.dumps({"tipo": "estado", "modelo": fuente.modelo, "ancho": ANCHO, "alto": ALTO, "formato": "11bits"}))
+            await ws.send(estado_json())
             async for _ in ws:
                 pass
+        except Exception:
+            pass
         finally:
             clientes.discard(ws)
 
+    async def a_todos(datos):
+        for ws in list(clientes):
+            try:
+                await ws.send(datos)
+            except Exception:
+                clientes.discard(ws)
+
     async def emitir():
-        ultimo = -1
+        ultimo, version = -1, -1
         periodo = 1.0 / max(1, fps)
         t_stats = time.time()
         while True:
-            if isinstance(fuente, Demo):
-                fuente.tic()
-            if fuente.cuadro_listo is not None and fuente.n_cuadro != ultimo and clientes:
-                ultimo = fuente.n_cuadro
-                datos = fuente.cuadro_listo
-                for ws in list(clientes):
-                    try:
-                        await ws.send(datos)
-                    except Exception:
-                        clientes.discard(ws)
-            if detalle and time.time() - t_stats > 1:
-                t_stats = time.time()
-                print("estado:", fuente.stats, "clientes:", len(clientes))
+            if gestor.version != version:
+                version = gestor.version
+                ultimo = -1
+                await a_todos(estado_json())
+            f = gestor.fuente
+            if f is not None:
+                if isinstance(f, Demo):
+                    f.tic()
+                if f.cuadro_listo is not None and f.n_cuadro != ultimo and clientes:
+                    ultimo = f.n_cuadro
+                    await a_todos(f.cuadro_listo)
+                if detalle and time.time() - t_stats > 1:
+                    t_stats = time.time()
+                    print("estado:", f.stats, "clientes:", len(clientes))
             await asyncio.sleep(periodo)
 
     async with websockets.serve(cliente, "127.0.0.1", puerto, max_size=None):
-        print("Puente listo en ws://127.0.0.1:%d — en la página apretá «Conectar por el puente local». Ctrl+C para cerrar." % puerto)
+        print("Puente listo en ws://127.0.0.1:%d. Dejá esta ventana abierta: la página se conecta sola. Ctrl+C para cerrar." % puerto)
         await emitir()
+
+
+def asegurar_librerias(demo):
+    """Instala solo lo que falte (libusb y websockets) con pip."""
+    import importlib
+    import subprocess
+    faltan = []
+    for nombre in (["websockets"] if demo else ["libusb", "websockets"]):
+        try:
+            importlib.import_module(nombre)
+        except ImportError:
+            faltan.append(nombre)
+    if not faltan:
+        return
+    print("Instalando lo que falta (una sola vez): %s…" % ", ".join(faltan))
+    for extra in ([], ["--user"], ["--user", "--break-system-packages"]):
+        r = subprocess.call([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check"] + extra + faltan)
+        if r == 0:
+            importlib.invalidate_caches()
+            return
+    print("No pude instalar %s. Probá a mano:  pip install %s" % (", ".join(faltan), " ".join(faltan)))
+    sys.exit(1)
 
 
 def main():
@@ -357,26 +479,26 @@ def main():
     ap.add_argument("--fps", type=int, default=15)
     ap.add_argument("--demo", action="store_true")
     ap.add_argument("--detalle", action="store_true")
+    ap.add_argument("--abrir", metavar="URL", help="abre esa página en el navegador al arrancar")
     a = ap.parse_args()
-    fuente = Demo() if a.demo else None
-    if fuente is None:
+    asegurar_librerias(a.demo)
+    gestor = Gestor(demo=a.demo, detalle=a.detalle)
+    gestor.iniciar()
+    if a.abrir:
         try:
-            fuente = Kinect(detalle=a.detalle)
-        except ImportError:
-            print("Falta la librería libusb. Instalala con:  pip install libusb websockets")
-            sys.exit(1)
+            import webbrowser
+            webbrowser.open(a.abrir)
+        except Exception:
+            pass
     try:
-        fuente.abrir()
-        fuente.iniciar()
-    except ErrorKinect as e:
-        print("ERROR:", e)
-        sys.exit(2)
-    try:
-        asyncio.run(servir(fuente, a.puerto, a.fps, a.detalle))
+        asyncio.run(servir(gestor, a.puerto, a.fps, a.detalle))
     except KeyboardInterrupt:
         pass
+    except OSError as e:
+        print("ERROR: no pude abrir el puerto %d (%s). ¿Ya hay otro puente corriendo? Cerrá la otra ventana." % (a.puerto, e))
+        sys.exit(3)
     finally:
-        fuente.cerrar()
+        gestor.cerrar()
         print("Puente cerrado.")
 
 

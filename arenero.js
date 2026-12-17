@@ -6,7 +6,7 @@
 
 import * as N from './escaneo3d-nucleo.js';
 import { KinectV1, estadoWebUSB, explicarError, MODELOS } from './kinect-usb.js';
-import { PuenteKinect } from './kinect-puente-cliente.js';
+import { PuenteKinect, vigilarPuente } from './kinect-puente-cliente.js';
 
 const $ = id => document.getElementById(id);
 const W = N.INTR.ancho, H = N.INTR.alto;
@@ -139,12 +139,15 @@ $('btnConectar').addEventListener('click', async () => {
   try { mostrarEstado(null, 'Conectando…', ''); await k.abrir(dispositivo); await usarFuente(k, 'kinect'); }
   catch (e) { try { await k.cerrar(); } catch (e2) { /* nada */ } informarError(e); }
 });
-$('btnPuente').addEventListener('click', async () => {
+async function conectarPuente(silencioso) {
   const p = new PuenteKinect();
-  try { await usarFuente(p, 'puente'); } catch (e) { estado.fuente = null; informarError(e); }
-});
+  p.onEstado = (est, msg) => { if (estado.fuente === p) mostrarEstado(est === 'transmitiendo' ? 'conectado' : null, est === 'transmitiendo' ? 'Kinect conectado' : 'Puente conectado: buscando el Kinect…', msg); };
+  try { await usarFuente(p, 'puente'); return true; } catch (e) { estado.fuente = null; if (!silencioso) informarError(e); return false; }
+}
+$('btnPuente').addEventListener('click', () => { estado.sinAuto = false; conectarPuente(false); });
+vigilarPuente({ libre: () => !estado.fuente && !estado.sinAuto, conectar: () => conectarPuente(true) });
 $('btnDemo').addEventListener('click', () => usarFuente(new SimuladorArenero(), 'demo'));
-$('btnDesconectar').addEventListener('click', desconectar);
+$('btnDesconectar').addEventListener('click', () => { estado.sinAuto = true; desconectar(); });
 (async () => {
   const w = estadoWebUSB();
   if (!w.disponible) { mostrarEstado(null, 'Este navegador no puede conectar el Kinect', w.razon + ' Podés usar el puente local o la demostración.'); return; }

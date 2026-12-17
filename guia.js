@@ -674,6 +674,9 @@ $$T = 2\\pi\\sqrt{\\frac{L}{g}}$$                 ← centrada, en su propio blo
           <li>Si el Kinect se conecta pero no llega la imagen (pasa en Windows con Chrome), usá el <strong>puente
           local</strong>: un programita en Python (<code>kinect-puente.py</code>, con los pasos en la misma página)
           que lee el sensor y le pasa los cuadros a la página. El resto del escaneo es igual.</li>
+          <li><strong>Conexión fácil</strong>: descargá «conectar-kinect.bat» (Windows) o «conectar-kinect.sh» (Linux/macOS)
+          desde el Paso 1, doble clic, y dejá esa ventana abierta. Instala lo que falte y la página se conecta sola;
+          el Kinect se puede enchufar antes o después, y si se desenchufa se reconecta solo.</li>
           <li>Sin Kinect a mano, el botón «Probar sin Kinect» carga una pieza de demostración para practicar todo el flujo.</li>
         </ul>
       `

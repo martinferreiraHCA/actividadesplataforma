@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { OrbitControls } from './lego/vendor/OrbitControls.js';
 import * as N from './escaneo3d-nucleo.js';
 import { KinectV1, estadoWebUSB, sistemaOperativo, explicarError, GUIAS, MODELOS } from './kinect-usb.js';
-import { PuenteKinect } from './kinect-puente-cliente.js';
+import { PuenteKinect, hayPuente, vigilarPuente } from './kinect-puente-cliente.js';
 
 const $ = id => document.getElementById(id);
 
@@ -130,12 +130,14 @@ async function usarFuente(fuente, tipo) {
   if (estado.fuente) await desconectar();
   estado.fuente = fuente;
   estado.tipo = tipo;
-  fuente.onError = (e) => { informarError(e, 'flujo'); desconectar(); };
+  fuente.onError = (e) => {
+    if (tipo === 'puente') { desconectar().then(() => mostrarEstado(null, 'Se cerró el puente local', 'Volvé a abrir «conectar-kinect»: la página se reconecta sola.')); return; }
+    informarError(e, 'flujo'); desconectar();
+  };
   await fuente.iniciarProfundidad(recibirCuadro);
   $('btnConectar').style.display = tipo === 'kinect' ? 'none' : '';
   $('btnDesconectar').style.display = '';
   $('btnDemo').style.display = tipo === 'demo' ? 'none' : '';
-  $('btnPuente').style.display = tipo === 'puente' ? 'none' : '';
   $('seccionEncuadre').style.display = '';
   actualizarModo();
   if (tipo === 'demo') {
@@ -173,11 +175,17 @@ async function desconectar() {
   $('btnConectar').style.display = '';
   $('btnDesconectar').style.display = 'none';
   $('btnDemo').style.display = '';
-  $('btnPuente').style.display = '';
-  mostrarEstado(null, 'Sin Kinect conectado', 'Enchufalo y apretá «Conectar Kinect».');
+  mostrarEstado(null, 'Sin Kinect conectado', 'Abrí «conectar-kinect» en esta computadora: la página se conecta sola.');
 }
 
 $('btnConectar').addEventListener('click', async () => {
+  estado.sinAuto = false;
+  if (await hayPuente()) { await conectarPuente(false); return; }
+  if (sistemaOperativo() === 'windows') {
+    mostrarEstado(null, 'Falta abrir el conector del Kinect', 'En Windows el Kinect se conecta con un programita. Descargá «conectar-kinect.bat» (abajo), hacele doble clic y esta página se conecta sola.');
+    $('guiaPuente').open = true; $('guiaPuente').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    return;
+  }
   const w = estadoWebUSB();
   if (!w.disponible) { mostrarEstado('error', 'Este navegador no puede conectar el Kinect', w.razon); $('guiaDrivers').open = true; return; }
   let dispositivo;
@@ -185,12 +193,21 @@ $('btnConectar').addEventListener('click', async () => {
   catch (e) { informarError(e, 'pedir'); return; }
   await conectarKinect(dispositivo);
 });
-$('btnDesconectar').addEventListener('click', desconectar);
-$('btnPuente').addEventListener('click', async () => {
+$('btnDesconectar').addEventListener('click', () => { estado.sinAuto = true; desconectar(); });
+async function conectarPuente(silencioso) {
   const puente = new PuenteKinect();
-  try { await usarFuente(puente, 'puente'); }
-  catch (e) { estado.fuente = null; informarError(e, 'puente'); }
-});
+  puente.onEstado = (est, msg) => {
+    if (estado.fuente !== puente) return;
+    if (est === 'transmitiendo') mostrarEstado('conectado', 'Kinect conectado', msg + ' · por el puente local');
+    else mostrarEstado(null, 'Puente conectado: buscando el Kinect…', msg + ' Apenas aparezca, la imagen llega sola.');
+  };
+  try { await usarFuente(puente, 'puente'); return true; }
+  catch (e) { estado.fuente = null; if (!silencioso) informarError(e, 'puente'); return false; }
+}
+$('btnPuente').addEventListener('click', () => conectarPuente(false));
+// El puente se detecta solo: basta con abrir «conectar-kinect» en la computadora.
+// La desconexión manual pausa la detección hasta que se vuelva a apretar «Conectar».
+vigilarPuente({ libre: () => !estado.fuente && !estado.sinAuto, conectar: async () => { if (await conectarPuente(true)) toast('Puente local detectado: Kinect conectando solo'); } });
 
 $('btnDiagnostico').addEventListener('click', async () => {
   const w = estadoWebUSB();
