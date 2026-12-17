@@ -39,7 +39,24 @@ if not exist "kinect-puente.py" (
   exit /b 1
 )
 
-rem --- 3. Arrancar (instala solo las librerias que falten y abre la pagina) ---
+rem --- 3. Driver del Kinect (WinUSB): se instala solo la primera vez ---
+set "DRV=https://martinferreirahca.github.io/actividadesplataforma/kinect-driver.ps1"
+if not exist "kinect-driver.ps1" curl -L -s -o "kinect-driver.ps1" "%DRV%"
+if exist "kinect-driver.ps1" (
+  powershell -NoProfile -ExecutionPolicy Bypass -File "kinect-driver.ps1"
+  if errorlevel 4 (
+    echo.
+    echo  El driver no se pudo instalar solo. Plan B, una sola vez:
+    echo   1. Se abre la pagina de Zadig: descargalo y abrilo.
+    echo   2. Menu Options - List All Devices. Elegi "Xbox NUI Camera".
+    echo   3. Elegi el driver WinUSB y apreta Replace Driver.
+    echo  Despues volve a hacer doble clic en este archivo.
+    start "" "https://zadig.akeo.ie/"
+    pause
+  )
+)
+
+rem --- 4. Arrancar (instala solo las librerias que falten y abre la pagina) ---
 echo  Enchufa el Kinect con su fuente de 12 V. Deja esta ventana abierta mientras escaneas.
 echo.
 %PY% "kinect-puente.py" --abrir "%PAGINA%" %*

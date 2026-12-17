@@ -82,7 +82,7 @@ export function explicarError(err, fase) {
     return { titulo: 'El navegador bloqueó el acceso al USB', detalle: msg + ' — Fijate que la página esté en https:// y que no haya una política de la organización que bloquee WebUSB.', guia: 'navegador' };
   }
   if (fase === 'abrir' || /open|Access denied|LIBUSB_ERROR_ACCESS|permission/i.test(msg)) {
-    if (so === 'windows') return { titulo: 'No se pudo abrir el Kinect', detalle: 'En Windows el navegador sólo puede usar el Kinect si tiene el driver WinUSB. Instalalo con Zadig como explica la guía (si tenés el SDK de Kinect instalado, hay que reemplazar su driver de la cámara).', guia: 'drivers' };
+    if (so === 'windows') return { titulo: 'En Windows el Kinect se conecta con el conector', detalle: 'El navegador no puede abrir el Kinect directamente en Windows (o ya lo está usando el conector). Descargá «conectar-kinect.bat», hacele doble clic y dejá la ventana abierta: instala el driver, baja el puente y esta página se conecta sola.', guia: 'puente' };
     if (so === 'linux') return { titulo: 'No hay permiso para abrir el Kinect', detalle: 'En Linux hace falta una regla udev que dé permiso al dispositivo, y descargar el módulo gspca_kinect que lo toma como cámara web. Los comandos están en la guía.', guia: 'drivers' };
     return { titulo: 'No se pudo abrir el Kinect', detalle: 'Cerrá cualquier otro programa que lo esté usando (Skanect, Processing, OpenNI…), desenchufalo y volvé a enchufarlo. Detalle técnico: ' + msg, guia: 'drivers' };
   }

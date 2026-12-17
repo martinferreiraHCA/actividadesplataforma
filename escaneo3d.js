@@ -115,6 +115,7 @@ function informarError(err, fase) {
   }
   const ex = explicarError(err.original || err, err.fase || fase);
   mostrarEstado('error', ex.titulo, ex.detalle);
+  if (ex.guia === 'puente') { $('guiaPuente').open = true; $('guiaPuente').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
   if (ex.guia === 'drivers' || ex.guia === 'fuente') {
     $('guiaDrivers').open = true;
     $('guiaDrivers').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -210,6 +211,23 @@ $('btnPuente').addEventListener('click', () => conectarPuente(false));
 vigilarPuente({ libre: () => !estado.fuente && !estado.sinAuto, conectar: async () => { if (await conectarPuente(true)) toast('Puente local detectado: Kinect conectando solo'); } });
 
 $('btnDiagnostico').addEventListener('click', async () => {
+  // Con el conector abierto (o en Windows) el diagnóstico es el estado del puente: el navegador no puede abrir el USB
+  const conPuente = await hayPuente();
+  if (conPuente || sistemaOperativo() === 'windows') {
+    const zona = $('zonaDiagnostico'); zona.style.display = '';
+    const f = estado.tipo === 'puente' ? estado.fuente : null;
+    const lineas = [
+      'Conector (puente local) en esta computadora: ' + (conPuente ? 'ABIERTO' : 'NO RESPONDE'),
+      conPuente ? 'Estado del Kinect según el conector: ' + (f && f.estadoPuente ? f.estadoPuente + ' — ' + f.mensajePuente : 'la página todavía no está conectada al conector (apretá «Conectar Kinect»)') : 'Qué hacer: descargá «conectar-kinect.bat» del Paso 1, doble clic, y dejá la ventana negra abierta.',
+      f ? `Cuadros recibidos: ${f.estadisticas.cuadros} · incompletos: ${f.estadisticas.incompletos}` : '',
+      conPuente && f && f.estadoPuente === 'buscando' ? 'El conector está abierto pero no ve el Kinect: revisá la fuente de 12 V y el USB; si el mensaje habla del driver, cerrá la ventana negra y volvé a abrir «conectar-kinect.bat» para que lo instale.' : '',
+      '', navigator.userAgent
+    ].filter(l => l !== '');
+    $('diagnosticoTexto').value = lineas.join('\n');
+    $('diagnosticoEstado').textContent = conPuente ? 'Diagnóstico del conector.' : 'El conector no está abierto.';
+    if (!conPuente) { $('guiaPuente').open = true; }
+    return;
+  }
   const w = estadoWebUSB();
   if (!w.disponible) { mostrarEstado('error', 'Este navegador no puede conectar el Kinect', w.razon); return; }
   if (estado.fuente) await desconectar();
