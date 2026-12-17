@@ -117,28 +117,27 @@
       <span class="kin-estado__luz"></span>
       <div class="kin-estado__texto">
         <strong id="estadoTitulo">Sin Kinect conectado</strong>
-        <small id="estadoDetalle">Enchufalo y apretá «Conectar Kinect». Si ya le diste permiso antes, se conecta solo.</small>
+        <small id="estadoDetalle">Abrí «conectar-kinect» en esta computadora (3 pasos, abajo) y la página se conecta sola. Esperando el puente…</small>
       </div>
       <div class="kin-estado__acciones">
         <button class="btn btn--primary" id="btnConectar" type="button">🔌 Conectar Kinect</button>
         <button class="btn" id="btnDesconectar" type="button" style="display:none">Desconectar</button>
         <button class="btn" id="btnDemo" type="button">🧪 Probar sin Kinect (pieza de demostración)</button>
-        <button class="btn" id="btnPuente" type="button" title="Recibe los cuadros desde el programa kinect-puente.py corriendo en esta computadora">🔗 Conectar por el puente local</button>
+        <button class="btn" id="btnPuente" type="button" style="display:none">🔗 Conectar por el puente local</button>
         <button class="btn" id="btnDiagnostico" type="button" title="Prueba el Kinect con distintas configuraciones y arma un informe para pedir ayuda">🩺 Diagnóstico</button>
       </div>
     </div>
-    <details class="kin-guia" id="guiaPuente" style="margin-bottom:1rem">
-      <summary>¿El Kinect se conecta pero no llega la imagen? Usá el puente local (Windows, sobre todo)</summary>
+    <details class="kin-guia" id="guiaPuente" style="margin-bottom:1rem" open>
+      <summary>Conexión fácil en 3 pasos (recomendada; en Windows es la única que funciona)</summary>
       <div class="kin-guia__cuerpo">
-        <p class="kin-nota" style="margin:0 0 0.6rem">En Windows, Chrome puede abrir el Kinect y darle órdenes pero no logra leer el flujo de profundidad (las lecturas isócronas fallan). El <strong>puente local</strong> es un programita en Python que lee el Kinect con el mismo driver WinUSB que ya instalaste con Zadig y le pasa los cuadros a esta página. Todo queda en tu computadora.</p>
         <ol class="kin-guia__pasos">
-          <li>Instalá <strong>Python 3</strong> desde <a href="https://www.python.org/downloads/" target="_blank" rel="noopener">python.org</a>. En Windows, en la primera pantalla del instalador tildá <em>Add python.exe to PATH</em>.</li>
-          <li>Descargá el puente: <a href="kinect-puente.py" download>kinect-puente.py</a> (guardalo, por ejemplo, en Documentos).</li>
-          <li>Abrí una terminal (en Windows: buscá «cmd» o «PowerShell») e instalá las dos librerías que usa, una sola vez:<pre class="kin-guia__pre">pip install libusb websockets</pre></li>
-          <li>Con el Kinect enchufado a su fuente, arrancá el puente desde la carpeta donde lo guardaste:<pre class="kin-guia__pre">python kinect-puente.py</pre>Tiene que decir «Kinect abierto» y «Puente listo». Dejá esa ventana abierta.</li>
-          <li>Acá apretá <strong>«Conectar por el puente local»</strong>: la imagen de profundidad aparece igual que con la conexión directa, y el resto del escaneo es idéntico.</li>
+          <li><strong>Descargá el conector</strong> y guardalo en una carpeta (por ejemplo Documentos):
+            <a class="btn btn--primary" href="conectar-kinect.bat" download style="margin:0.3rem 0.4rem 0.3rem 0">⬇ Windows: conectar-kinect.bat</a>
+            <a class="btn" href="conectar-kinect.sh" download style="margin:0.3rem 0">⬇ Linux / macOS: conectar-kinect.sh</a></li>
+          <li><strong>Doble clic</strong> en el archivo (en Linux/macOS: <code>sh conectar-kinect.sh</code>). Instala solo lo que falte, baja el puente y abre esta página. Dejá esa ventana abierta.</li>
+          <li><strong>Enchufá el Kinect</strong> con su fuente de 12 V, antes o después. Esta página <strong>se conecta sola</strong>: no hay que apretar nada, y si se desenchufa o se cierra el programa, se reconecta sola al volver.</li>
         </ol>
-        <p class="kin-nota">Si dice que no encuentra el Kinect: falta la fuente de 12 V, o el driver WinUSB (Zadig), o en Linux los permisos udev. Si dice que no puede encolar la lectura isócrona: el driver elegido en Zadig no fue WinUSB, o es Windows 7. Para probar el puente sin Kinect: <code>python kinect-puente.py --demo</code>.</p>
+        <p class="kin-nota"><strong>Sólo la primera vez en Windows:</strong> el Kinect necesita el driver WinUSB, que se pone con Zadig (pasos en «Drivers», más abajo). Mientras falte, acá arriba vas a ver «Puente conectado: buscando el Kinect…» con el motivo. Si Windows no tiene Python, el conector intenta instalarlo; si no puede, abre la página de descarga (tildá <em>Add python.exe to PATH</em>). Para probar sin Kinect: <code>conectar-kinect.bat --demo</code>.</p>
       </div>
     </details>
     <div class="kin-bloque" id="zonaDiagnostico" style="display:none;margin-bottom:1rem">
